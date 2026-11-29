@@ -34,6 +34,7 @@ dashboard). Tick each when done.
 ### Contact form
 - [ ] Submitting with empty fields shows inline errors and keeps typed values
 - [ ] A valid message shows the success state and appears in **Admin → Enquiries**
+- [ ] The same message arrives at `contact@kydmasong.net` from `website@kydmasong.net`, and **Reply** goes to the visitor's address
 - [ ] Turnstile widget appears (once keys are set)
 
 ### Authentication
