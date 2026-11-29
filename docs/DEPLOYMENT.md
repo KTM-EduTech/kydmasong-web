@@ -35,6 +35,7 @@ Set these in Netlify → *Site configuration → Environment variables* (and in 
 | `NEXT_PUBLIC_SITE_URL` | `https://www.kydmasong.net` | No |
 | `NEXT_PUBLIC_TURNSTILE_SITE_KEY` | Cloudflare → Turnstile → add widget (free) | No |
 | `TURNSTILE_SECRET_KEY` | Same widget | **Yes** |
+| `RESEND_API_KEY` | Resend → API keys → *Sending access*, limited to `kydmasong.net`. Emails each enquiry to `contact@kydmasong.net` from `website@kydmasong.net` | **Yes** |
 | `CRON_SECRET` | Any long random string you create | **Yes** |
 | `NEXT_PUBLIC_NOINDEX` | `1` on the temporary netlify.app site (hidden from search engines); remove when the real domain goes live | No |
 

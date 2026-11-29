@@ -3,6 +3,7 @@ import { headers } from "next/headers";
 import { z } from "zod";
 import { anonClient, isSupabaseConfigured } from "@/lib/supabase/clients";
 import { getSettings } from "@/lib/data";
+import { sendContactNotification } from "@/lib/email/contact-notification";
 
 export type ContactState = {
   ok: boolean;
@@ -102,5 +103,8 @@ export async function submitContact(_prev: ContactState, formData: FormData): Pr
     // RLS rejects when the per-email rate limit is hit.
     return { ok: false, message: "Your message could not be sent. Please wait a few minutes or email directly.", values };
   }
+  // Email only after the enquiry is safely stored, so every protection above also guards the inbox.
+  // A failed email does not fail the submission: the enquiry is already in the admin inbox.
+  await sendContactNotification(parsed.data);
   return { ok: true, message: "Thank you. Your message has been sent, and I will reply as soon as I can." };
 }
