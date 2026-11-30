@@ -32,22 +32,49 @@ function rateLimited(ip: string) {
   return recent.length > 5;
 }
 
-async function verifyTurnstile(token: string, ip: string) {
-  const secret = process.env.TURNSTILE_SECRET_KEY;
-  if (!secret) return true; // Turnstile not configured: honeypot + rate limits still apply.
-  if (!token) return false;
+// Google reCAPTCHA v2 Checkbox. Verification is mandatory: without the secret, nothing is accepted.
+// RECAPTCHA_SECRET_KEY is read only here, on the server; neither it nor the token is ever logged.
+type CaptchaResult = "ok" | "missing" | "expired" | "failed" | "unavailable";
+const RECAPTCHA_VERIFY_URL = "https://www.google.com/recaptcha/api/siteverify";
+
+async function verifyRecaptcha(token: string, ip: string): Promise<CaptchaResult> {
+  const secret = process.env.RECAPTCHA_SECRET_KEY;
+  if (!secret) {
+    console.error("[contact] RECAPTCHA_SECRET_KEY is not set; submission rejected.");
+    return "unavailable";
+  }
+  if (!token) return "missing";
   try {
-    const res = await fetch("https://challenges.cloudflare.com/turnstile/v0/siteverify", {
+    const body = new URLSearchParams({ secret, response: token });
+    if (ip !== "unknown") body.set("remoteip", ip);
+    const res = await fetch(RECAPTCHA_VERIFY_URL, {
       method: "POST",
-      body: new URLSearchParams({ secret, response: token, remoteip: ip }),
+      body,
       cache: "no-store",
+      signal: AbortSignal.timeout(8000),
     });
-    const json = (await res.json()) as { success?: boolean };
-    return json.success === true;
-  } catch {
-    return false;
+    if (!res.ok) {
+      console.error(`[contact] reCAPTCHA verify returned HTTP ${res.status}.`);
+      return "unavailable";
+    }
+    const json = (await res.json()) as { success?: boolean; "error-codes"?: string[] };
+    if (json.success === true) return "ok";
+    const codes = (json["error-codes"] ?? []).filter((c) => /^[a-z-]+$/.test(c));
+    if (codes.includes("timeout-or-duplicate")) return "expired";
+    console.error(`[contact] reCAPTCHA verification failed: ${codes.join(", ") || "no error code"}.`);
+    return codes.includes("invalid-input-secret") || codes.includes("missing-input-secret") ? "unavailable" : "failed";
+  } catch (err) {
+    console.error(`[contact] reCAPTCHA verify request failed (${err instanceof Error ? err.name : "unknown error"}).`);
+    return "unavailable";
   }
 }
+
+const CAPTCHA_MESSAGES: Record<Exclude<CaptchaResult, "ok">, string> = {
+  missing: "Please tick \u201cI\u2019m not a robot\u201d before sending.",
+  expired: "The spam check expired. Please tick \u201cI\u2019m not a robot\u201d again.",
+  failed: "The spam check failed. Please tick \u201cI\u2019m not a robot\u201d and try again.",
+  unavailable: "The spam check is unavailable right now. Please try again shortly or email me directly.",
+};
 
 export async function submitContact(_prev: ContactState, formData: FormData): Promise<ContactState> {
   // Honeypot: real people never fill this hidden field.
@@ -85,9 +112,8 @@ export async function submitContact(_prev: ContactState, formData: FormData): Pr
     return { ok: false, message: "Please check the highlighted fields.", errors: { enquiry_type: "Please choose an enquiry type." }, values };
   }
 
-  if (!(await verifyTurnstile(String(formData.get("cf-turnstile-response") ?? ""), ip))) {
-    return { ok: false, message: "The spam check failed. Please try again.", values };
-  }
+  const captcha = await verifyRecaptcha(String(formData.get("g-recaptcha-response") ?? ""), ip);
+  if (captcha !== "ok") return { ok: false, message: CAPTCHA_MESSAGES[captcha], values };
 
   if (!isSupabaseConfigured) return { ok: false, message: "The form is not connected yet. Please email instead." };
 

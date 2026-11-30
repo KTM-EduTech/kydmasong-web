@@ -645,7 +645,7 @@ async function ContactBlock({ d }: { d: D }) {
         <ContactForm
           enquiryTypes={s.enquiry_types}
           privacyUrl={s.privacy_policy_url}
-          turnstileSiteKey={process.env.NEXT_PUBLIC_TURNSTILE_SITE_KEY ?? ""}
+          recaptchaSiteKey={process.env.NEXT_PUBLIC_RECAPTCHA_SITE_KEY ?? ""}
         />
       </div>
     </section>

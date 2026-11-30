@@ -1,8 +1,8 @@
 "use client";
-import Script from "next/script";
-import { useActionState } from "react";
+import { useActionState, useRef, useState } from "react";
 import { Send } from "@/components/icons";
 import { submitContact, type ContactState } from "@/app/actions/contact";
+import { Recaptcha, type RecaptchaStatus } from "@/components/blocks/Recaptcha";
 
 const initial: ContactState = { ok: false, message: "" };
 
@@ -25,8 +25,23 @@ function Field({ id, label, error, children, optional }: { id: string; label: st
 const input =
   "w-full rounded-xl border border-line bg-bg px-4 py-3 text-[16px] text-ink placeholder:text-muted/70 transition focus:border-ink focus:outline-none focus:ring-2 focus:ring-gold";
 
-export function ContactForm({ enquiryTypes, privacyUrl, turnstileSiteKey }: { enquiryTypes: string[]; privacyUrl: string; turnstileSiteKey: string }) {
+const CAPTCHA_MESSAGES: Partial<Record<RecaptchaStatus, string>> = {
+  loading: "The spam check is still loading. Please wait a moment and try again.",
+  ready: "Please tick “I’m not a robot” before sending.",
+  expired: "The spam check expired. Please tick “I’m not a robot” again.",
+  error: "The spam check could not load. Please check your connection, reload the page, or email me directly.",
+};
+
+export function ContactForm({ enquiryTypes, privacyUrl, recaptchaSiteKey }: { enquiryTypes: string[]; privacyUrl: string; recaptchaSiteKey: string }) {
   const [state, action, pending] = useActionState(submitContact, initial);
+  const [captcha, setCaptcha] = useState<RecaptchaStatus>("loading");
+  const [captchaError, setCaptchaError] = useState("");
+  const captchaBox = useRef<HTMLDivElement>(null);
+  const onCaptchaStatus = (status: RecaptchaStatus) => {
+    setCaptcha(status);
+    // Clear the prompt once ticked; show expiry/load problems straight away.
+    setCaptchaError(status === "expired" || status === "error" ? (CAPTCHA_MESSAGES[status] ?? "") : "");
+  };
   const e = state.errors ?? {};
   const v = state.values ?? {};
   if (state.ok) {
@@ -39,8 +54,24 @@ export function ContactForm({ enquiryTypes, privacyUrl, turnstileSiteKey }: { en
   }
   const describedBy = (k: keyof typeof e) => (e[k] ? `${k}-error` : undefined);
   return (
-    <form key={JSON.stringify(v)} action={action} noValidate className="space-y-5 rounded-[1.75rem] border border-line bg-surface p-7 md:p-9">
-      {turnstileSiteKey && <Script src="https://challenges.cloudflare.com/turnstile/v0/api.js" async defer />}
+    <form
+      key={JSON.stringify(v)}
+      action={action}
+      noValidate
+      onSubmit={(ev) => {
+        // Client-side check is for convenience only; the server verifies every token with Google.
+        if (pending) {
+          ev.preventDefault();
+          return;
+        }
+        if (recaptchaSiteKey && captcha !== "solved") {
+          ev.preventDefault();
+          setCaptchaError(CAPTCHA_MESSAGES[captcha] ?? CAPTCHA_MESSAGES.ready!);
+          captchaBox.current?.focus();
+        }
+      }}
+      className="space-y-5 rounded-[1.75rem] border border-line bg-surface p-7 md:p-9"
+    >
       {state.message && !state.ok && (
         <p role="alert" className="rounded-xl border border-red-300 bg-red-50 px-4 py-3 text-sm font-medium text-red-800">
           {state.message}
@@ -101,10 +132,20 @@ export function ContactForm({ enquiryTypes, privacyUrl, turnstileSiteKey }: { en
           </p>
         )}
       </div>
-      {turnstileSiteKey && <div className="cf-turnstile" data-sitekey={turnstileSiteKey} data-theme="auto" />}
+      <div ref={captchaBox} tabIndex={-1} aria-describedby={captchaError ? "captcha-error" : undefined} className="focus:outline-none">
+        {recaptchaSiteKey ? (
+          <Recaptcha siteKey={recaptchaSiteKey} resetKey={state} onStatusChange={onCaptchaStatus} />
+        ) : (
+          <p className="text-sm text-muted">The spam check is not set up yet, so the form cannot be sent. Please email me directly instead.</p>
+        )}
+        <p id="captcha-error" role="alert" className="mt-1.5 text-sm font-medium text-red-700 empty:hidden [[data-theme=dark]_&]:text-red-300">
+          {captchaError}
+        </p>
+      </div>
       <button
         type="submit"
-        disabled={pending}
+        disabled={pending || !recaptchaSiteKey}
+        aria-busy={pending}
         className="inline-flex items-center gap-2 rounded-full bg-gold px-7 py-3.5 font-semibold text-navy transition hover:-translate-y-0.5 hover:shadow-xl hover:shadow-gold/30 disabled:opacity-60"
       >
         {pending ? "Sending…" : "Send message"} <Send size={17} aria-hidden />

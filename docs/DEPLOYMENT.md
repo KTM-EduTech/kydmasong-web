@@ -33,8 +33,8 @@ Set these in Netlify → *Site configuration → Environment variables* (and in 
 | `NEXT_PUBLIC_SUPABASE_URL` | Supabase → Project Settings → API | No |
 | `NEXT_PUBLIC_SUPABASE_ANON_KEY` | Supabase → Project Settings → API keys → publishable key | No (RLS protects data) |
 | `NEXT_PUBLIC_SITE_URL` | `https://www.kydmasong.net` | No |
-| `NEXT_PUBLIC_TURNSTILE_SITE_KEY` | Cloudflare → Turnstile → add widget (free) | No |
-| `TURNSTILE_SECRET_KEY` | Same widget | **Yes** |
+| `NEXT_PUBLIC_RECAPTCHA_SITE_KEY` | Google reCAPTCHA admin → v2 Checkbox registration "kydmasong.net contact form" (free). Required: the form cannot be sent without it | No |
+| `RECAPTCHA_SECRET_KEY` | Same registration as the site key. Required: the server rejects every enquiry without it | **Yes** |
 | `RESEND_API_KEY` | Resend → API keys → *Sending access*, limited to `kydmasong.net`. Emails each enquiry to `contact@kydmasong.net` from `website@kydmasong.net` | **Yes** |
 | `CRON_SECRET` | Any long random string you create | **Yes** |
 | `NEXT_PUBLIC_NOINDEX` | `1` on the temporary netlify.app site (hidden from search engines); remove when the real domain goes live | No |
