@@ -7,6 +7,7 @@ import {
   Briefcase,
   FileText,
   FolderKanban,
+  HelpCircle,
   ImageIcon,
   Inbox,
   LayoutDashboard,
@@ -43,6 +44,8 @@ const NAV = [
   { href: "/admin/redirects", label: "Redirects", icon: Route },
   { href: "/admin/settings", label: "Settings", icon: Settings },
   { href: "/admin/account", label: "Account & security", icon: UserCog },
+  { group: "Help" },
+  { href: "/admin/help", label: "Help & guides", icon: HelpCircle },
 ] as const;
 
 /** Logo from Settings (same as the public header/footer); site name as text if no logo is set. */

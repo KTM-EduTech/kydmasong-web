@@ -1,0 +1,55 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 880 330" role="img" aria-labelledby="t d">
+  <title id="t">How changes reach the live site</title>
+  <desc id="d">Content edits are saved in the content manager and appear on the live site within seconds. Code changes go from a branch to a pull request with a Deploy Preview, are merged after approval, built by Netlify and then published to the live site.</desc>
+  <style>
+    text { font-family: Poppins, "Segoe UI", Arial, sans-serif; fill: #232450; }
+    .lane { font-size: 15px; font-weight: 700; }
+    .box { fill: #ffffff; stroke: #232450; stroke-width: 2; }
+    .gold { fill: #FEDC69; stroke: #232450; stroke-width: 2; }
+    .lbl { font-size: 13px; font-weight: 600; }
+    .sub { font-size: 11px; fill: #55577a; }
+    .arrow { stroke: #232450; stroke-width: 2; fill: none; marker-end: url(#a); }
+  </style>
+  <defs>
+    <marker id="a" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse">
+      <path d="M0 0 L10 5 L0 10 z" fill="#232450"/>
+    </marker>
+  </defs>
+  <rect x="0" y="0" width="880" height="330" rx="18" fill="#F5F5FA"/>
+
+  <text class="lane" x="24" y="40">Content changes</text>
+  <rect class="box" x="24" y="58" width="210" height="64" rx="12"/>
+  <text class="lbl" x="129" y="86" text-anchor="middle">Edit in /admin</text>
+  <text class="sub" x="129" y="106" text-anchor="middle">pages, projects, menus…</text>
+  <rect class="box" x="300" y="58" width="210" height="64" rx="12"/>
+  <text class="lbl" x="405" y="86" text-anchor="middle">Save</text>
+  <text class="sub" x="405" y="106" text-anchor="middle">written to Supabase</text>
+  <rect class="gold" x="646" y="58" width="210" height="64" rx="12"/>
+  <text class="lbl" x="751" y="86" text-anchor="middle">Live site</text>
+  <text class="sub" x="751" y="106" text-anchor="middle">within seconds</text>
+  <path class="arrow" d="M234 90 H296"/>
+  <path class="arrow" d="M510 90 H642"/>
+
+  <text class="lane" x="24" y="176">Code changes</text>
+  <rect class="box" x="24" y="194" width="150" height="64" rx="12"/>
+  <text class="lbl" x="99" y="222" text-anchor="middle">Branch</text>
+  <text class="sub" x="99" y="242" text-anchor="middle">never main</text>
+  <rect class="box" x="196" y="194" width="150" height="64" rx="12"/>
+  <text class="lbl" x="271" y="222" text-anchor="middle">Pull request</text>
+  <text class="sub" x="271" y="242" text-anchor="middle">Deploy Preview</text>
+  <rect class="box" x="368" y="194" width="130" height="64" rx="12"/>
+  <text class="lbl" x="433" y="222" text-anchor="middle">Approve</text>
+  <text class="sub" x="433" y="242" text-anchor="middle">and merge</text>
+  <rect class="box" x="520" y="194" width="110" height="64" rx="12"/>
+  <text class="lbl" x="575" y="222" text-anchor="middle">Build</text>
+  <text class="sub" x="575" y="242" text-anchor="middle">~15 credits</text>
+  <rect class="gold" x="646" y="194" width="210" height="64" rx="12"/>
+  <text class="lbl" x="751" y="222" text-anchor="middle">Publish deploy</text>
+  <text class="sub" x="751" y="242" text-anchor="middle">then live (locked today)</text>
+  <path class="arrow" d="M174 226 H192"/>
+  <path class="arrow" d="M346 226 H364"/>
+  <path class="arrow" d="M498 226 H516"/>
+  <path class="arrow" d="M630 226 H642"/>
+
+  <text class="sub" x="24" y="300">Rollback: Netlify → Deploys → open the last good deploy → Publish deploy. Content is not affected.</text>
+</svg>

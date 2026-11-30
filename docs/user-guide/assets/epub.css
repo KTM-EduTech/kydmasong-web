@@ -1,0 +1,30 @@
+/* KTM EduTech user guide – EPUB edition. Kept simple so e-readers can apply their own fonts, sizes and themes. */
+@font-face { font-family: "Poppins"; src: url("../fonts/Poppins-Regular.ttf"); font-weight: normal; font-style: normal; }
+@font-face { font-family: "Poppins"; src: url("../fonts/Poppins-Italic.ttf"); font-weight: normal; font-style: italic; }
+@font-face { font-family: "Poppins"; src: url("../fonts/Poppins-Medium.ttf"); font-weight: 600; }
+@font-face { font-family: "Poppins"; src: url("../fonts/Poppins-Bold.ttf"); font-weight: bold; }
+@font-face { font-family: "Anton"; src: url("../fonts/Anton-Regular.ttf"); }
+
+body { font-family: Poppins, sans-serif; line-height: 1.55; }
+h1 { font-family: Anton, Impact, sans-serif; font-weight: normal; color: #232450; border-bottom: 3px solid #fedc69; padding-bottom: 0.2em; }
+h2 { font-family: Anton, Impact, sans-serif; font-weight: normal; color: #232450; font-size: 1.7em; border-bottom: 3px solid #fedc69; padding-bottom: 0.2em; }
+h3, h4 { color: #232450; }
+.chapter-summary { font-style: italic; color: #5b5d7e; }
+a { color: #232450; }
+code { font-family: monospace; font-size: 0.9em; }
+pre { white-space: pre-wrap; background: #f5f5fa; padding: 0.7em; border-left: 3px solid #232450; }
+table { border-collapse: collapse; width: 100%; font-size: 0.9em; margin: 0.8em 0; }
+th, td { border: 1px solid #ccccdd; padding: 0.35em 0.5em; text-align: left; vertical-align: top; }
+th { background: #232450; color: #ffffff; }
+img { max-width: 100%; height: auto; }
+figure { margin: 1em 0; }
+figcaption { font-size: 0.85em; color: #5b5d7e; }
+.callout, .checklist, .quiz { border-left: 4px solid #232450; background: #f5f5fa; padding: 0.6em 0.9em; margin: 1em 0; }
+.callout-tip { border-left-color: #232450; }
+.callout-warning { border-left-color: #b42318; }
+.callout-important, .quiz { border-left-color: #fedc69; }
+.callout-title { font-weight: bold; text-transform: uppercase; letter-spacing: 0.06em; font-size: 0.8em; color: #232450; margin: 0 0 0.3em; }
+.checklist ul { list-style: none; padding-left: 0; }
+.answer { font-size: 0.9em; color: #5b5d7e; }
+.steps ol, .legend ol { padding-left: 1.6em; }
+.legend { font-size: 0.92em; }

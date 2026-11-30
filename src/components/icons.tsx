@@ -81,6 +81,16 @@ import {
   faWandMagicSparkles,
   faWrench,
   faXmark,
+  faRocket,
+  faGraduationCap,
+  faBook,
+  faBookOpen,
+  faLifeRing,
+  faGears,
+  faCircleQuestion,
+  faFilePdf,
+  faClock,
+  faListCheck,
 } from "@fortawesome/free-solid-svg-icons";
 import { faCopy, faFileLines } from "@fortawesome/free-regular-svg-icons";
 import {
@@ -181,6 +191,18 @@ export const Route = make(faRoute, "Route");
 export const Settings = make(faGear, "Settings");
 export const UserCog = make(faUserGear, "UserCog");
 export const ShieldCheck = make(faShieldHalved, "ShieldCheck");
+
+/* Help & guides */
+export const HelpCircle = make(faCircleQuestion, "HelpCircle");
+export const Rocket = make(faRocket, "Rocket");
+export const GraduationCap = make(faGraduationCap, "GraduationCap");
+export const BookIcon = make(faBook, "BookIcon");
+export const BookOpen = make(faBookOpen, "BookOpen");
+export const LifeBuoy = make(faLifeRing, "LifeBuoy");
+export const Gears = make(faGears, "Gears");
+export const FilePdf = make(faFilePdf, "FilePdf");
+export const Clock = make(faClock, "Clock");
+export const ListChecks = make(faListCheck, "ListChecks");
 
 /* Contact & location */
 export const Mail = make(faEnvelope, "Mail");

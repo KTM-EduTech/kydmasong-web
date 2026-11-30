@@ -36,6 +36,10 @@ const nextConfig: NextConfig = {
   // The classic caching model (fetch tags + updateTag) keeps the public site
   // static while letting CMS saves refresh it instantly.
   cacheComponents: false,
+  // The admin-only user guide files (screenshots, PDF, EPUB) are read from disk by this route.
+  outputFileTracingIncludes: {
+    "/admin/help-files/**": ["./docs/user-guide/dist/**/*"],
+  },
   images: {
     remotePatterns: [
       { protocol: "https", hostname: supabaseHost },
