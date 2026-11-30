@@ -1,24 +1,42 @@
 "use client";
-import { useCallback, useEffect, useState } from "react";
-import { ShieldCheck } from "lucide-react";
+import { useCallback, useState } from "react";
+import { AlertTriangle, RefreshCw, ShieldCheck } from "@/components/icons";
 import { browserClient } from "@/lib/supabase/browser";
 import { Button, Card, PageHeading, TextInput, useConfirm, useToast } from "@/components/admin/ui";
 
-type Factor = { id: string; friendly_name?: string; status: string };
+/** Non-secret view of a Supabase MFA factor (no secrets or QR data). */
+export type FactorSummary = { id: string; friendly_name?: string; factor_type: string; status: string };
 
-export function AccountSecurity({ email }: { email: string }) {
+const toSummaries = (all: FactorSummary[]): FactorSummary[] =>
+  all.map((f) => ({ id: f.id, friendly_name: f.friendly_name, factor_type: f.factor_type, status: f.status }));
+
+/**
+ * initialFactors comes from the server (see page.tsx). null means the status could not be read,
+ * in which case we show an error with a retry button instead of offering setup.
+ */
+export function AccountSecurity({ email, initialFactors }: { email: string; initialFactors: FactorSummary[] | null }) {
   const toast = useToast();
   const confirm = useConfirm();
   const supabase = browserClient();
   const [pw, setPw] = useState({ next: "", confirm: "" });
-  const [factors, setFactors] = useState<Factor[]>([]);
+  const [factors, setFactors] = useState<FactorSummary[]>(initialFactors ?? []);
+  const [mfaState, setMfaState] = useState<"ready" | "checking" | "error">(initialFactors ? "ready" : "error");
   const [enroll, setEnroll] = useState<{ id: string; qr: string; secret: string } | null>(null);
   const [code, setCode] = useState("");
 
-  const load = useCallback(() => {
-    supabase.auth.mfa.listFactors().then(({ data }) => setFactors((data?.totp ?? []) as Factor[]));
+  /** Re-reads the factors. Returns the fresh list, or null if the check failed. */
+  const load = useCallback(async (): Promise<FactorSummary[] | null> => {
+    setMfaState("checking");
+    const { data, error } = await supabase.auth.mfa.listFactors();
+    if (error || !data) {
+      setMfaState("error");
+      return null;
+    }
+    const next = toSummaries(data.all as FactorSummary[]);
+    setFactors(next);
+    setMfaState("ready");
+    return next;
   }, [supabase]);
-  useEffect(load, [load]);
 
   const changePassword = async () => {
     if (pw.next.length < 12) return toast("error", "Use at least 12 characters.");
@@ -30,6 +48,10 @@ export function AccountSecurity({ email }: { email: string }) {
   };
 
   const startEnroll = async () => {
+    // Re-check first so a stale page can never create a second factor for an account that already has one.
+    const current = await load();
+    if (!current) return toast("error", "Could not check your two-factor status. Try again.");
+    if (current.some((f) => f.status === "verified")) return toast("ok", "Two-factor authentication is already enabled.");
     const { data, error } = await supabase.auth.mfa.enroll({ factorType: "totp", friendlyName: `Authenticator ${new Date().toISOString().slice(0, 10)}` });
     if (error) return toast("error", error.message);
     setEnroll({ id: data.id, qr: data.totp.qr_code, secret: data.totp.secret });
@@ -42,7 +64,7 @@ export function AccountSecurity({ email }: { email: string }) {
     setEnroll(null);
     setCode("");
     toast("ok", "Two-factor sign-in is on.");
-    load();
+    void load();
   };
 
   const verified = factors.filter((f) => f.status === "verified");
@@ -59,14 +81,28 @@ export function AccountSecurity({ email }: { email: string }) {
           </Button>
         </Card>
         <Card title="Two-factor sign-in (recommended)">
-          {verified.length > 0 ? (
+          {mfaState === "error" && verified.length === 0 ? (
+            <div className="space-y-3" role="alert">
+              <p className="flex items-center gap-2 text-sm font-semibold text-red-700 [[data-theme=dark]_&]:text-red-300">
+                <AlertTriangle size={18} /> Could not check your two-factor status.
+              </p>
+              <p className="text-sm text-muted">Nothing has been changed. Check your connection and try again.</p>
+              <Button variant="secondary" onClick={() => void load()}>
+                <RefreshCw size={15} /> Try again
+              </Button>
+            </div>
+          ) : verified.length > 0 ? (
             <>
               <p className="flex items-center gap-2 text-sm font-semibold text-emerald-800 [[data-theme=dark]_&]:text-emerald-300">
-                <ShieldCheck size={18} /> On: a code from your authenticator app is required at sign-in.
+                <ShieldCheck size={18} /> Two-factor authentication enabled
               </p>
+              <p className="text-sm text-muted">A code from your authenticator app is required at sign-in.</p>
               {verified.map((f) => (
                 <div key={f.id} className="flex items-center justify-between rounded-lg border border-line px-3 py-2 text-sm">
-                  {f.friendly_name ?? "Authenticator app"}
+                  <span>
+                    {f.friendly_name || "Authenticator app"}
+                    {f.factor_type !== "totp" && <span className="ml-1 text-xs text-muted">({f.factor_type})</span>}
+                  </span>
                   <Button
                     variant="ghost"
                     size="sm"
@@ -75,7 +111,7 @@ export function AccountSecurity({ email }: { email: string }) {
                       const { error } = await supabase.auth.mfa.unenroll({ factorId: f.id });
                       if (error) return toast("error", error.message);
                       toast("ok", "Two-factor turned off");
-                      load();
+                      void load();
                     }}
                   >
                     Remove
@@ -97,7 +133,9 @@ export function AccountSecurity({ email }: { email: string }) {
           ) : (
             <>
               <p className="text-sm text-muted">Adds a one-time code from your phone to every sign-in.</p>
-              <Button onClick={startEnroll}>Set up two-factor</Button>
+              <Button onClick={startEnroll} disabled={mfaState === "checking"}>
+                Set up two-factor
+              </Button>
             </>
           )}
         </Card>

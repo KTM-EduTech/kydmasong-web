@@ -1,11 +1,20 @@
 "use client";
 import { useRouter } from "next/navigation";
 import { useMemo, useState } from "react";
-import { Archive, Inbox, Mail, Trash2 } from "lucide-react";
+import { Archive, Inbox, Mail, Trash2 } from "@/components/icons";
 import clsx from "clsx";
 import { deleteEnquiry, setEnquiryStatus } from "@/app/admin/actions/site";
 import type { ContactSubmission } from "@/lib/types";
 import { Button, PageHeading, StatusBadge, useConfirm, useToast } from "@/components/admin/ui";
+
+/**
+ * Dates are formatted in a fixed time zone so the server (UTC) and the browser render
+ * the same text. Without this, an enquiry sent after midnight Bangkok time shows a
+ * different day on each side and React reports a hydration mismatch (error #418).
+ */
+const ADMIN_TIME_ZONE = "Asia/Bangkok";
+const listDate = (iso: string) => new Date(iso).toLocaleDateString("en-GB", { day: "numeric", month: "short", timeZone: ADMIN_TIME_ZONE });
+const fullDateTime = (iso: string) => new Date(iso).toLocaleString("en-GB", { timeZone: ADMIN_TIME_ZONE });
 
 export function EnquiriesInbox({ items: initial }: { items: ContactSubmission[] }) {
   const router = useRouter();
@@ -48,7 +57,7 @@ export function EnquiriesInbox({ items: initial }: { items: ContactSubmission[] 
               >
                 <span className="flex items-center justify-between gap-2">
                   <span className={clsx("truncate", e.status === "new" ? "font-bold" : "font-medium")}>{e.full_name}</span>
-                  <span className="shrink-0 text-xs text-muted">{new Date(e.created_at).toLocaleDateString("en-GB", { day: "numeric", month: "short" })}</span>
+                  <span className="shrink-0 text-xs text-muted">{listDate(e.created_at)}</span>
                 </span>
                 <span className="block truncate text-sm text-muted">
                   {e.enquiry_type}
@@ -69,7 +78,7 @@ export function EnquiriesInbox({ items: initial }: { items: ContactSubmission[] 
                     <strong>{open.full_name}</strong> · <a className="underline" href={`mailto:${open.email}`}>{open.email}</a>
                   </p>
                   <p className="text-xs text-muted">
-                    {open.enquiry_type} · {new Date(open.created_at).toLocaleString("en-GB")} · Privacy consent given
+                    {open.enquiry_type} · {fullDateTime(open.created_at)} · Privacy consent given
                   </p>
                 </div>
                 <div className="flex flex-wrap gap-2">
