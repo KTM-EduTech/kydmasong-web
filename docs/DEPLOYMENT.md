@@ -125,3 +125,23 @@ Environment variables are not part of a deploy: the rolled-back deploy runs with
 3. If you used the instant rollback first, unlock auto publishing after the revert is live.
 
 The database and Resend need no rollback for the contact form. Enquiries saved meanwhile stay in Admin → Enquiries.
+
+## 10. Contact form: rate limits and logs
+
+| Limit | Where it is stored | Rule | What the visitor sees |
+| --- | --- | --- | --- |
+| Per visitor (IP) burst limit | **In the memory of each Netlify function instance** (`hits` map in `src/app/actions/contact.ts`). It is not shared between instances and is cleared when an instance restarts, so it is a speed bump, not a guarantee. | More than 5 attempts in 10 minutes from one IP, **counting rejected attempts too** | "Too many messages. Please try again in a few minutes." |
+| Per email address | **In the Supabase database**, enforced by row-level security through `private.contact_rate_ok(email)` | At most 3 saved enquiries per email address in 10 minutes | "Your message could not be sent. Please wait a few minutes or email directly." |
+| Bot trap | Hidden field `kx_hp_note` | If filled, the submission is ignored | A normal "Thank you" (bots must not learn they were caught) |
+
+Every rejection the visitor can fix shows a clear message and, except for field errors, the public email address from Settings as a fallback.
+
+Server log lines (Netlify → Logs → Functions) never contain the token, the secret, the API key or any submitted content:
+- `[contact] reCAPTCHA verification failed: <Google error codes>.`
+- `[contact] reCAPTCHA solved on an unexpected hostname (<hostname>); rejected.`
+- `[contact] reCAPTCHA verify returned HTTP <status>.` / `… verify request failed (<error type>).`
+- `[contact] RECAPTCHA_SECRET_KEY is not set; submission rejected.`
+- `[contact] Bot trap field was filled; submission ignored (not saved, not emailed).`
+- Resend failures: the HTTP status only.
+
+Missing or empty tokens, outdated forms, field errors and rate limits are not logged: they involve no external check, and logging them would only record visitor details.

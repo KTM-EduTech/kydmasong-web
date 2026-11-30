@@ -50,7 +50,17 @@ async function submitSafely(prev: ContactState, formData: FormData): Promise<Con
   }
 }
 
-export function ContactForm({ enquiryTypes, privacyUrl, recaptchaSiteKey }: { enquiryTypes: string[]; privacyUrl: string; recaptchaSiteKey: string }) {
+export function ContactForm({
+  enquiryTypes,
+  privacyUrl,
+  recaptchaSiteKey,
+  contactEmail = "",
+}: {
+  enquiryTypes: string[];
+  privacyUrl: string;
+  recaptchaSiteKey: string;
+  contactEmail?: string;
+}) {
   const [state, action, pending] = useActionState(submitSafely, initial);
   const [captcha, setCaptcha] = useState<RecaptchaStatus>("loading");
   const [captchaError, setCaptchaError] = useState("");
@@ -91,9 +101,18 @@ export function ContactForm({ enquiryTypes, privacyUrl, recaptchaSiteKey }: { en
       className="space-y-5 rounded-[1.75rem] border border-line bg-surface p-7 md:p-9"
     >
       {state.message && !state.ok && (
-        <p role="alert" className="rounded-xl border border-red-300 bg-red-50 px-4 py-3 text-sm font-medium text-red-800">
-          {state.message}
-        </p>
+        <div role="alert" className="rounded-xl border border-red-300 bg-red-50 px-4 py-3 text-sm font-medium text-red-800">
+          <p>{state.message}</p>
+          {contactEmail && !state.errors && (
+            <p className="mt-1 font-normal">
+              If this keeps happening, email me directly at{" "}
+              <a className="font-semibold underline" href={`mailto:${contactEmail}`}>
+                {contactEmail}
+              </a>
+              .
+            </p>
+          )}
+        </div>
       )}
       <div className="grid gap-5 md:grid-cols-2">
         <Field id="full_name" label="Full name" error={e.full_name}>

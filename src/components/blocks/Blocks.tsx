@@ -646,6 +646,7 @@ async function ContactBlock({ d }: { d: D }) {
           enquiryTypes={s.enquiry_types}
           privacyUrl={s.privacy_policy_url}
           recaptchaSiteKey={process.env.NEXT_PUBLIC_RECAPTCHA_SITE_KEY ?? ""}
+          contactEmail={s.email}
         />
       </div>
     </section>
