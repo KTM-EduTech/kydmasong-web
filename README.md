@@ -41,7 +41,8 @@ Checks: `npx tsc --noEmit`, `npm run lint`, `npm run build`.
 ## Documentation
 
 - [docs/DEPLOYMENT.md](docs/DEPLOYMENT.md): first-time setup, environment variables, Netlify, domain, backups, moving to Vercel
-- [docs/ADMIN-GUIDE.md](docs/ADMIN-GUIDE.md): using the dashboard
+- [docs/ADMIN-GUIDE.md](docs/ADMIN-GUIDE.md): using the dashboard (short summary)
+- [docs/user-guide/](docs/user-guide/README.md): the full Getting Started Guide and User Documentation, shown in the admin at `/admin/help` and as PDF and EPUB; how to update and rebuild it
 - [docs/MIGRATION-LOG.md](docs/MIGRATION-LOG.md): what was migrated from the old site and what still needs review
 - [docs/TESTING.md](docs/TESTING.md): what has been tested and the pre-launch checklist
 - [docs/DESIGN-SYSTEM.md](docs/DESIGN-SYSTEM.md): colours, fonts, icons (Font Awesome), logo and hero rules

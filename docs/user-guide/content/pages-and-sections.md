@@ -1,0 +1,90 @@
+---
+title: Pages, sections and the rich text editor
+summary: Reference for page statuses, every section type, and the rich text editor.
+time: Reference
+---
+
+## Page statuses and buttons
+
+| Status or button | Meaning |
+|---|---|
+| Draft | Saved, but not visible to visitors |
+| Published | Visible to visitors |
+| Save | Saves changes and keeps the current status |
+| Save & publish | Saves and makes a draft page public |
+| Unpublish | Returns a published page to draft. Not available for the homepage in the editor |
+| Preview | Opens the saved page, including drafts, as visitors will see it |
+
+Rules that always apply:
+
+- The homepage is the page with the address `home`. Its address cannot be changed and it cannot be deleted.
+- A page address (*URL slug*) must be unique.
+- Hidden sections are saved but not shown on the site.
+
+## Section types {#section-types}
+
+| Section | What it shows | Notes |
+|---|---|---|
+| Hero | Large headline with buttons, optional pop-ups, and either two figure cards or a before/after slider | Used at the top of the homepage |
+| Page header | Title block for inner pages, with an optional image | New pages start with one |
+| Introduction with portrait | Text on one side and a portrait on the other | |
+| Rich text | Free content: headings, lists, images, tables, videos, links | Uses the rich text editor |
+| Toolkit strip | A slowly scrolling strip of names, such as tools and technologies | |
+| Timeline | Milestones in order | Horizontal on desktop, vertical on mobile |
+| Featured projects | Grid of projects marked *Featured on homepage* | Order set under **Projects → Featured order** |
+| All projects | Every published project, filterable by category | |
+| Services | Numbered list from the **Services** collection | |
+| Skills | Skills grouped by category, with filter chips | From the **Skills** collection |
+| Work experience | Roles from the **Work experience** collection, newest first | |
+| Cards | Short items with an optional number, title and text | |
+| Pull quote | A large statement or mission quote | |
+| Impact counters | Numbers in a navy band | Keep hidden until the figures are verified |
+| Testimonials | Quotes from people | Only quotes with *Permission to publish obtained* ticked are shown |
+| Call to action | Bold panel with one button | |
+| Contact form | The enquiry form | Submissions appear under **Enquiries** |
+| Location and availability | Locations, availability, email and map | Content comes from **Settings → Contact & location** |
+| Embed | Content from an approved provider | Book Creator, YouTube and Google Maps only |
+| Link groups | Grouped lists of links, such as resources and tools | |
+| Image | A single image with an optional caption | |
+
+In **Add a section**, *Impact counters* and *Testimonials* are marked with a flag as a reminder that their
+content must be verified before they are shown.
+
+### Settings every section has
+
+| Field | Purpose |
+|---|---|
+| Admin label (optional, not shown on the site) | A name to help you recognise the section in the editor |
+| Flag for review / Review note | Lists the section under *Needs your review* on the dashboard |
+
+## Text field rules
+
+- Fields marked with an asterisk (*) are required.
+- A counter such as *26/120* shows the recommended maximum. It turns red when you go over; shorten the text,
+  because longer text may not fit the design.
+- In plain multi-line fields, leave a blank line between paragraphs.
+- Link fields accept a path on this site (`/contact-us`) or a full `https://` address.
+
+## The rich text editor
+
+Used for *Rich text* sections, project descriptions and blog articles. The toolbar provides:
+
+- headings, **bold**, *italic* and underline
+- bulleted and numbered lists, quotes, callout blocks and dividers
+- text alignment
+- links – choose a page on the site or enter a URL
+- images from the media library, with alternative text and left, centre, right or full-width alignment
+- YouTube videos
+- tables
+
+::: tip
+Use headings in order (a main heading, then sub-headings) rather than bold text. Headings help visitors
+scan the page and help screen readers and search engines understand it.
+:::
+
+## Limitations
+
+- There is no version history or undo after saving. Copy important text somewhere safe before large edits, or
+  try changes on a duplicated page.
+- Two people editing the same page at the same time can overwrite each other's changes. The last save wins.
+- Embeds are limited to Book Creator, YouTube and Google Maps for security.

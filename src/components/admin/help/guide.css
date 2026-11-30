@@ -1,0 +1,113 @@
+/* Help & guides (/admin/help): styles for the generated guide content.
+   Uses the site's design tokens only (navy, gold, ink, muted, line, surface), so light and dark themes work. */
+
+.guide-accent { color: var(--navy); }
+[data-theme="dark"] .guide-accent { color: var(--gold); }
+.guide-done { color: #15803d; }
+[data-theme="dark"] .guide-done { color: #4ade80; }
+
+.guide-content { font-size: 0.975rem; line-height: 1.7; color: var(--ink); }
+.guide-content > :first-child { margin-top: 0; }
+.guide-content p { margin: 0 0 1rem; }
+.guide-content h2 { font-size: 1.35rem; font-weight: 700; margin: 2.5rem 0 0.75rem; scroll-margin-top: 5.5rem; letter-spacing: -0.01em; }
+.guide-content h3 { font-size: 1.1rem; font-weight: 700; margin: 1.75rem 0 0.5rem; scroll-margin-top: 5.5rem; }
+.guide-content a { text-decoration: underline; text-decoration-color: var(--gold); text-decoration-thickness: 2px; text-underline-offset: 3px; font-weight: 500; }
+.guide-content a:hover { text-decoration-color: currentColor; }
+.guide-content strong { font-weight: 650; }
+.guide-content ul, .guide-content ol { margin: 0 0 1.1rem; padding-left: 1.4rem; }
+.guide-content ul { list-style: disc; }
+.guide-content ol { list-style: decimal; }
+.guide-content li { margin: 0.25rem 0; }
+.guide-content code { font-size: 0.86em; background: var(--bg-alt); border: 1px solid var(--line); border-radius: 0.35rem; padding: 0.05rem 0.35rem; }
+
+/* Tables */
+.guide-content .table-wrap { overflow-x: auto; margin: 0.5rem 0 1.5rem; border: 1px solid var(--line); border-radius: 0.9rem; background: var(--surface); }
+.guide-content table { width: 100%; border-collapse: collapse; font-size: 0.9rem; }
+.guide-content th { text-align: left; font-weight: 600; background: var(--navy); color: #fff; padding: 0.65rem 0.9rem; white-space: nowrap; }
+.guide-content th strong { color: #fff; }
+.guide-content td { padding: 0.65rem 0.9rem; border-top: 1px solid var(--line); vertical-align: top; }
+.guide-content tbody tr:nth-child(even) td { background: color-mix(in srgb, var(--bg-alt) 55%, transparent); }
+
+/* Screenshots */
+.guide-content figure { margin: 1.25rem 0 0.75rem; }
+.guide-content figure img { width: 100%; height: auto; border-radius: 0.9rem; border: 1px solid var(--line); box-shadow: 0 10px 30px -18px rgb(35 36 80 / 0.45); background: #fff; }
+.guide-content figcaption { font-size: 0.82rem; color: var(--muted); margin-top: 0.5rem; }
+.guide-content .figure-link { display: block; text-decoration: none; }
+.guide-content .figure-link:focus-visible img { outline: 3px solid var(--gold); outline-offset: 3px; }
+
+/* Numbered steps and screenshot legends */
+.guide-content ol.steps, .guide-content ol.legend { list-style: none; padding: 0; counter-reset: n; }
+.guide-content ol.steps > li, .guide-content ol.legend > li { counter-increment: n; position: relative; padding-left: 2.6rem; margin: 0 0 0.85rem; min-height: 1.9rem; }
+.guide-content ol.steps > li::before, .guide-content ol.legend > li::before {
+  content: counter(n); position: absolute; left: 0; top: 0; width: 1.85rem; height: 1.85rem; border-radius: 999px;
+  display: grid; place-items: center; font-size: 0.8rem; font-weight: 700;
+}
+.guide-content ol.steps > li::before { background: var(--navy); color: var(--gold); }
+[data-theme="dark"] .guide-content ol.steps > li::before { background: var(--gold); color: var(--navy); }
+.guide-content ol.steps > li:not(:last-child)::after { content: ""; position: absolute; left: 0.9rem; top: 2.05rem; bottom: -0.75rem; width: 2px; background: var(--line); }
+.guide-content ol.legend { font-size: 0.92rem; }
+.guide-content ol.legend > li::before { background: var(--gold); color: var(--navy); border: 2px solid var(--navy); width: 1.7rem; height: 1.7rem; }
+
+/* Callouts */
+.guide-content .callout { border: 1px solid var(--line); border-left-width: 4px; border-radius: 0.9rem; padding: 0.9rem 1.1rem; margin: 1.25rem 0; background: var(--surface); }
+.guide-content .callout > :last-child { margin-bottom: 0; }
+.guide-content .callout-title { font-size: 0.72rem; font-weight: 700; text-transform: uppercase; letter-spacing: 0.1em; margin: 0 0 0.35rem; }
+.guide-content .callout-tip, .guide-content .callout-note { border-left-color: var(--navy); }
+[data-theme="dark"] .guide-content .callout-tip, [data-theme="dark"] .guide-content .callout-note { border-left-color: #9ea0d8; }
+.guide-content .callout-important { border-left-color: var(--gold); background: color-mix(in srgb, var(--gold) 14%, var(--surface)); }
+.guide-content .callout-warning { border-left-color: #b42318; background: color-mix(in srgb, #b42318 7%, var(--surface)); }
+.guide-content .callout-warning .callout-title { color: #b42318; }
+[data-theme="dark"] .guide-content .callout-warning .callout-title { color: #fda29b; }
+.guide-content .callout-planned { border-style: dashed; border-left-style: solid; border-left-color: var(--muted); }
+
+/* Expandable details */
+.guide-content details.disclosure { border: 1px solid var(--line); border-radius: 0.9rem; background: var(--surface); margin: 0.75rem 0; }
+.guide-content details.disclosure > summary { cursor: pointer; list-style: none; padding: 0.85rem 1.1rem; font-weight: 600; display: flex; gap: 0.75rem; align-items: center; border-radius: 0.9rem; }
+.guide-content details.disclosure > summary::-webkit-details-marker { display: none; }
+.guide-content details.disclosure > summary::before { content: "+"; display: grid; place-items: center; width: 1.4rem; height: 1.4rem; flex: none; border-radius: 999px; background: var(--gold); color: var(--navy); font-weight: 700; line-height: 1; }
+.guide-content details.disclosure[open] > summary::before { content: "−"; }
+.guide-content details.disclosure > summary:focus-visible { outline: 3px solid var(--gold); outline-offset: 2px; }
+.guide-content .disclosure-body { padding: 0 1.1rem 0.9rem 3.25rem; }
+.guide-content .disclosure-body > :last-child { margin-bottom: 0; }
+
+/* Checklists */
+.guide-content .checklist { border: 1px solid var(--line); border-radius: 0.9rem; padding: 1rem 1.1rem; margin: 1.5rem 0; background: var(--surface); }
+.guide-content .checklist-title { font-weight: 700; margin: 0 0 0.5rem; }
+.guide-content .checklist ul { list-style: none; padding: 0; margin: 0; }
+.guide-content .checklist label { display: flex; gap: 0.7rem; align-items: flex-start; padding: 0.35rem 0.25rem; border-radius: 0.5rem; cursor: pointer; }
+.guide-content .checklist label:hover { background: var(--bg-alt); }
+.guide-content .checklist input { width: 1.1rem; height: 1.1rem; margin-top: 0.25rem; accent-color: var(--navy); flex: none; }
+[data-theme="dark"] .guide-content .checklist input { accent-color: var(--gold); }
+.guide-content .checklist input:checked + span { color: var(--muted); text-decoration: line-through; text-decoration-color: var(--gold); }
+
+/* Knowledge checks */
+.guide-content .quiz { border: 1px solid var(--line); border-top: 4px solid var(--gold); border-radius: 0.9rem; padding: 1.1rem; margin: 1.5rem 0; background: var(--surface); }
+.guide-content .quiz-label { font-size: 0.72rem; font-weight: 700; text-transform: uppercase; letter-spacing: 0.1em; color: var(--muted); margin: 0 0 0.25rem; }
+.guide-content .quiz-question { font-weight: 650; margin-bottom: 0.75rem; }
+.guide-content .quiz-options { list-style: none; padding: 0; display: grid; gap: 0.5rem; }
+.guide-content .quiz-option { width: 100%; text-align: left; border: 1px solid var(--line); border-radius: 0.7rem; padding: 0.65rem 0.9rem; background: var(--bg); font: inherit; cursor: pointer; transition: border-color 0.15s, background 0.15s; }
+.guide-content .quiz-option:hover:not(:disabled) { border-color: var(--navy); }
+.guide-content .quiz-option:focus-visible { outline: 3px solid var(--gold); outline-offset: 2px; }
+.guide-content .quiz-option:disabled { cursor: default; }
+.guide-content .quiz-option[data-state="correct"] { border-color: #15803d; background: color-mix(in srgb, #15803d 12%, var(--surface)); font-weight: 600; }
+.guide-content .quiz-option[data-state="wrong"] { border-color: #b42318; background: color-mix(in srgb, #b42318 9%, var(--surface)); }
+.guide-content .quiz-feedback { margin-top: 0.9rem; padding-top: 0.9rem; border-top: 1px dashed var(--line); font-size: 0.93rem; }
+.guide-content .quiz-result { font-weight: 700; margin-bottom: 0.35rem; }
+.guide-content .quiz-feedback > :last-child { margin-bottom: 0; }
+
+/* Code blocks */
+.guide-content .code-block { position: relative; margin: 0.75rem 0 1.25rem; }
+.guide-content pre { background: #1b1c3d; color: #f2f2fa; border-radius: 0.9rem; padding: 1rem 1.1rem; overflow-x: auto; font-size: 0.85rem; line-height: 1.6; }
+.guide-content pre code { background: none; border: 0; padding: 0; color: inherit; font-size: inherit; }
+.guide-content .copy-button { position: absolute; top: 0.55rem; right: 0.55rem; border: 1px solid rgb(255 255 255 / 0.25); color: #fff; background: rgb(255 255 255 / 0.08); border-radius: 0.5rem; padding: 0.25rem 0.6rem; font-size: 0.75rem; font-weight: 600; cursor: pointer; }
+.guide-content .copy-button:hover { background: var(--gold); color: var(--navy); border-color: var(--gold); }
+.guide-content .copy-button:focus-visible { outline: 3px solid var(--gold); outline-offset: 2px; }
+
+/* Anchor highlight when arriving from search or the contents list */
+.guide-content :target { animation: guide-target 1.6s ease-out; border-radius: 0.3rem; }
+@keyframes guide-target { from { background: color-mix(in srgb, var(--gold) 55%, transparent); } to { background: transparent; } }
+@media (prefers-reduced-motion: reduce) { .guide-content :target { animation: none; } }
+
+@media print {
+  .guide-shell aside, .guide-noprint { display: none !important; }
+}

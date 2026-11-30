@@ -1,0 +1,111 @@
+/* KTM EduTech user guide – print (PDF) edition and cover image.
+   Brand: navy #232450, gold #FEDC69, Poppins (text), Anton (display, sparingly). */
+:root {
+  --navy: #232450;
+  --gold: #fedc69;
+  --ink: #1d1e3a;
+  --muted: #5b5d7e;
+  --line: #dcdce8;
+  --soft: #f5f5fa;
+}
+
+@page {
+  size: A4;
+  margin: 22mm 18mm 20mm 18mm;
+  @top-left { content: "KTM EduTech CMS User Guide"; font: 500 8pt Poppins, sans-serif; color: #5b5d7e; vertical-align: bottom; padding-bottom: 4mm; }
+  @top-right { content: "kydmasong.net"; font: 500 8pt Poppins, sans-serif; color: #5b5d7e; vertical-align: bottom; padding-bottom: 4mm; }
+  @bottom-left { content: "KTM EduTech"; font: 600 8pt Poppins, sans-serif; color: #232450; vertical-align: top; padding-top: 4mm; }
+  @bottom-right { content: "Page " counter(page) " of " counter(pages); font: 500 8pt Poppins, sans-serif; color: #5b5d7e; vertical-align: top; padding-top: 4mm; }
+}
+@page cover { margin: 0; @top-left { content: none; } @top-right { content: none; } @bottom-left { content: none; } @bottom-right { content: none; } }
+@page divider { @top-left { content: none; } @top-right { content: none; } }
+
+* { box-sizing: border-box; }
+html { font-family: Poppins, "Segoe UI", Arial, sans-serif; font-size: 10pt; line-height: 1.55; color: var(--ink); }
+body { margin: 0; }
+a { color: var(--navy); text-decoration-color: #b9a547; text-underline-offset: 2px; }
+strong { font-weight: 700; color: var(--navy); }
+code { font-family: "DejaVu Sans Mono", Consolas, monospace; font-size: 0.88em; background: var(--soft); padding: 0.05em 0.3em; border-radius: 3px; }
+pre { background: var(--navy); color: #f2f2fa; padding: 10pt 12pt; border-radius: 6pt; white-space: pre-wrap; font-size: 8.5pt; break-inside: avoid; }
+pre code { background: none; padding: 0; color: inherit; }
+
+/* Cover */
+.cover { page: cover; height: 297mm; width: 210mm; background: var(--navy); color: #fff; padding: 28mm 22mm; display: flex; flex-direction: column; position: relative; overflow: hidden; }
+.cover::after { content: ""; position: absolute; right: -40mm; bottom: -40mm; width: 150mm; height: 150mm; border-radius: 50%; background: radial-gradient(circle, rgba(254, 220, 105, 0.28), rgba(254, 220, 105, 0) 70%); }
+.cover-logo { width: 78mm; height: auto; }
+.cover-text { margin-top: auto; margin-bottom: 30mm; position: relative; z-index: 1; }
+.cover-kicker { color: var(--gold); text-transform: uppercase; letter-spacing: 0.18em; font-weight: 600; font-size: 11pt; margin: 0 0 6mm; }
+.cover-title { font-family: Anton, Impact, sans-serif; font-weight: 400; font-size: 46pt; line-height: 1.05; margin: 0; color: #fff; text-transform: uppercase; letter-spacing: 0.01em; }
+.cover-sub { font-size: 20pt; font-weight: 500; margin: 4mm 0 10mm; color: #fff; }
+.cover-site { display: inline-block; border-top: 2pt solid var(--gold); padding-top: 3mm; font-size: 11pt; color: #e6e6f2; margin: 0; }
+.cover-foot { display: flex; justify-content: space-between; font-size: 9pt; color: #c9c9de; position: relative; z-index: 1; }
+/* The same cover rendered as a 1600 × 2400 px EPUB cover image */
+.cover-image { width: 1600px; height: 2400px; padding: 190px 160px; }
+.cover-image .cover-logo { width: 620px; }
+.cover-image .cover-kicker { font-size: 44px; margin-bottom: 40px; }
+.cover-image .cover-title { font-size: 190px; }
+.cover-image .cover-sub { font-size: 80px; margin: 30px 0 70px; }
+.cover-image .cover-site { font-size: 46px; border-top-width: 8px; padding-top: 24px; }
+.cover-image .cover-foot { font-size: 38px; }
+.cover-image::after { width: 1100px; height: 1100px; right: -300px; bottom: -300px; }
+
+/* Contents */
+.toc-page-wrap { break-before: page; }
+.toc-title, .chapter-title, .part-title { font-family: Anton, Impact, sans-serif; font-weight: 400; color: var(--navy); letter-spacing: 0.01em; }
+.toc-title { font-size: 28pt; margin: 0 0 5mm; }
+.toc, .toc ol { list-style: none; margin: 0; padding: 0; }
+.toc-part { margin-bottom: 3.5mm; break-inside: avoid; }
+.toc-part > a { display: block; font-weight: 700; color: var(--navy); text-decoration: none; border-bottom: 1.5pt solid var(--gold); padding-bottom: 1.5mm; margin-bottom: 1.5mm; }
+.toc li li a { display: flex; justify-content: space-between; gap: 4mm; text-decoration: none; color: var(--ink); padding: 0.5mm 0 0.5mm 4mm; }
+.toc li li a span:first-child { flex: 1; border-bottom: 1px dotted #b8b8cc; }
+.toc-page { min-width: 8mm; text-align: right; font-weight: 600; color: var(--navy); }
+.toc-note { margin-top: 4mm; font-size: 8.5pt; color: var(--muted); }
+
+/* Part dividers */
+.part-divider { page: divider; break-before: page; padding-top: 60mm; }
+.part-letter { display: inline-block; background: var(--gold); color: var(--navy); font-weight: 700; padding: 1.5mm 4mm; border-radius: 99px; letter-spacing: 0.12em; text-transform: uppercase; font-size: 9pt; margin: 0 0 5mm; }
+.part-title { font-size: 40pt; margin: 0 0 10mm; line-height: 1.1; }
+.part-chapters { font-size: 12pt; line-height: 2; padding-left: 6mm; }
+.part-chapters a { text-decoration: none; }
+
+/* Chapters */
+.chapter { break-before: page; }
+.pdf-marker { position: absolute; color: #ffffff; font-size: 2pt; line-height: 1; }
+.chapter-title { font-size: 26pt; line-height: 1.15; margin: 0 0 2mm; padding-bottom: 3mm; border-bottom: 2.5pt solid var(--gold); }
+.chapter-summary { color: var(--muted); font-size: 11pt; margin: 3mm 0 7mm; }
+h2 { font-size: 14.5pt; color: var(--navy); margin: 8mm 0 2.5mm; break-after: avoid; }
+h3 { font-size: 12pt; color: var(--navy); margin: 6mm 0 2mm; break-after: avoid; }
+p, li { orphans: 3; widows: 3; }
+
+.table-wrap { margin: 3mm 0 5mm; }
+table { width: 100%; border-collapse: collapse; font-size: 8.8pt; }
+thead { display: table-header-group; }
+tr { break-inside: avoid; }
+th { background: var(--navy); color: #fff; text-align: left; font-weight: 600; padding: 2mm 2.5mm; }
+th strong { color: #fff; }
+td { border-bottom: 0.6pt solid var(--line); padding: 1.8mm 2.5mm; vertical-align: top; }
+tr:nth-child(even) td { background: #fafafd; }
+
+figure { margin: 4mm 0 2mm; break-inside: avoid; }
+figure img { width: 100%; height: auto; border: 0.6pt solid var(--line); border-radius: 4pt; }
+figcaption { font-size: 8.5pt; color: var(--muted); margin-top: 1.5mm; }
+
+ol.steps { list-style: none; counter-reset: step; padding: 0; margin: 3mm 0 5mm; }
+ol.steps > li { counter-increment: step; position: relative; padding: 0 0 2.5mm 10mm; break-inside: avoid; }
+ol.steps > li::before { content: counter(step); position: absolute; left: 0; top: 0.2mm; width: 6.5mm; height: 6.5mm; border-radius: 50%; background: var(--navy); color: var(--gold); font-weight: 700; font-size: 8.5pt; display: flex; align-items: center; justify-content: center; }
+ol.legend { list-style: none; counter-reset: legend; padding: 0; margin: 1mm 0 5mm; font-size: 9.2pt; }
+ol.legend > li { counter-increment: legend; position: relative; padding: 0 0 1.5mm 9mm; break-inside: avoid; }
+ol.legend > li::before { content: counter(legend); position: absolute; left: 0; top: 0; width: 6mm; height: 6mm; border-radius: 50%; background: var(--gold); border: 1pt solid var(--navy); color: var(--navy); font-weight: 700; font-size: 8pt; display: flex; align-items: center; justify-content: center; }
+
+.callout, .checklist, .quiz { border-radius: 5pt; padding: 3mm 4mm; margin: 4mm 0; break-inside: avoid; border-left: 3pt solid var(--navy); background: var(--soft); }
+.callout > :last-child, .checklist > :last-child, .quiz > :last-child { margin-bottom: 0; }
+.callout-title { font-weight: 700; color: var(--navy); margin: 0 0 1.5mm; text-transform: uppercase; letter-spacing: 0.08em; font-size: 8pt; }
+.callout-tip { border-left-color: var(--navy); background: #f1f1f8; }
+.callout-warning { border-left-color: #b42318; background: #fdf1f0; }
+.callout-important { border-left-color: var(--gold); background: #fffaea; }
+.callout-planned { border-left-color: #6b6d8f; background: #f1f1f6; border-left-style: dashed; }
+.checklist ul { list-style: none; padding: 0; margin: 0; }
+.checklist li { padding: 0.6mm 0; }
+.quiz { border-left-color: var(--gold); background: #fffdf4; }
+.quiz ol { margin: 1mm 0 2mm; }
+.quiz .answer { font-size: 9pt; color: var(--muted); border-top: 0.6pt dashed var(--line); padding-top: 2mm; }

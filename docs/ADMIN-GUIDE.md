@@ -1,5 +1,8 @@
 # Admin guide
 
+> The full, illustrated guide is in the admin under **Help & guides** (`/admin/help`), with PDF and EPUB
+> downloads. Its sources are in [`docs/user-guide/`](user-guide/README.md).
+
 Sign in at **/admin**. Everything you change is saved to the database and appears on the public site
 within seconds. You never need to edit code for content.
 
