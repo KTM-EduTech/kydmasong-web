@@ -88,3 +88,40 @@ New migrations go in `supabase/migrations/` (timestamped). Apply them in the Sup
 2. Add the same environment variables. `netlify.toml` is ignored on Vercel.
 3. Optional: set the Functions region to `sin1` (Singapore) to sit next to the database.
 4. Move the domain in Vercel → *Domains* and update DNS. No code changes are needed.
+
+## 8. Contact form: reCAPTCHA v2 + Resend
+
+How an enquiry is handled (`src/app/actions/contact.ts`), in order:
+1. Honeypot field and per-IP burst limit.
+2. Field validation (Zod) and allowed enquiry types from Settings.
+3. **Google reCAPTCHA v2 is verified on the server for every enquiry.** It is rejected when:
+   - the `RECAPTCHA_SECRET_KEY` is missing;
+   - Google is unreachable;
+   - the token is missing, invalid, expired or already used;
+   - the checkbox was solved on a website that is not ours. Allowed hosts are `www.kydmasong.net`, `kydmasong.net`, `kydmasong-web.netlify.app` and `*--kydmasong-web.netlify.app` (previews), plus localhost.
+   A form with no reCAPTCHA field at all (an old copy of the page) is asked to reload.
+4. Only then is the enquiry saved in Supabase (the database adds a limit of 3 per email per 10 minutes).
+5. Only after it is saved, Resend emails it to `contact@kydmasong.net` from `website@kydmasong.net`, with Reply-To set to the visitor. If the email fails, the enquiry is still in Admin → Enquiries.
+
+Google reCAPTCHA admin console (registration "kydmasong.net contact form", v2 Checkbox):
+- Keep **"Verify the origin of reCAPTCHA solutions"** on.
+- Keep these **domains** listed: `kydmasong.net` (this also covers `www`) and each Deploy Preview host you test on (e.g. `deploy-preview-4--kydmasong-web.netlify.app`).
+
+After a deploy, a visitor who had the contact page open before it is asked to reload instead of seeing an error. Their typed text stays in the form.
+
+## 9. Rolling back a production release
+
+**Instant rollback (no code change, about 1 minute, no build):**
+1. Netlify → *kydmasong-web* → **Deploys**.
+2. Open the last good production deploy (it shows `Published` earlier and its commit). Before the contact-form release, that is deploy `6b0cca8b`, commit `cc5bead`.
+3. Click **Publish deploy**. www.kydmasong.net serves it within seconds.
+4. Netlify then **locks** publishing to that deploy. Later merges to `main` still build but do not go live until you click **Unlock to start auto publishing**. Do that only after the fix has been merged.
+
+Environment variables are not part of a deploy: the rolled-back deploy runs with today's variables. The previous build ignores `RECAPTCHA_*` and `RESEND_API_KEY`, so rolling back is safe, but that build has no CAPTCHA.
+
+**Code revert (permanent, through a reviewed PR):**
+1. On GitHub, open the merged PR and click **Revert**. GitHub creates a new branch and PR with the revert commit. Or locally: `git revert -m 1 <merge-commit>` on a new branch, then open a PR.
+2. Check the Deploy Preview of that revert PR, then merge it. Production builds and publishes it (about 15 Netlify credits).
+3. If you used the instant rollback first, unlock auto publishing after the revert is live.
+
+The database and Resend need no rollback for the contact form. Enquiries saved meanwhile stay in Admin → Enquiries.

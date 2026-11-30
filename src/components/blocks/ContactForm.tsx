@@ -32,8 +32,26 @@ const CAPTCHA_MESSAGES: Partial<Record<RecaptchaStatus, string>> = {
   error: "The spam check could not load. Please check your connection, reload the page, or email me directly.",
 };
 
+// After a new deploy, a page that was already open still points at the previous build's server
+// action, which no longer exists, so the call throws. Keep what the visitor typed and ask for a reload
+// instead of showing an error screen.
+async function submitSafely(prev: ContactState, formData: FormData): Promise<ContactState> {
+  try {
+    return await submitContact(prev, formData);
+  } catch {
+    const values = Object.fromEntries(
+      ["full_name", "email", "enquiry_type", "subject", "message"].map((k) => [k, String(formData.get(k) ?? "")]),
+    );
+    return {
+      ok: false,
+      message: "This page has been updated since you opened it. Please reload the page and send your message again. Your text is kept below; copy it before reloading.",
+      values,
+    };
+  }
+}
+
 export function ContactForm({ enquiryTypes, privacyUrl, recaptchaSiteKey }: { enquiryTypes: string[]; privacyUrl: string; recaptchaSiteKey: string }) {
-  const [state, action, pending] = useActionState(submitContact, initial);
+  const [state, action, pending] = useActionState(submitSafely, initial);
   const [captcha, setCaptcha] = useState<RecaptchaStatus>("loading");
   const [captchaError, setCaptchaError] = useState("");
   const captchaBox = useRef<HTMLDivElement>(null);
