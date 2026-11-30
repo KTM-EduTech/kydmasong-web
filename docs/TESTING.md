@@ -34,7 +34,13 @@ dashboard). Tick each when done.
 ### Contact form
 - [ ] Submitting with empty fields shows inline errors and keeps typed values
 - [ ] A valid message shows the success state and appears in **Admin → Enquiries**
-- [ ] Turnstile widget appears (once keys are set)
+- [ ] The same message arrives at `contact@kydmasong.net` from `website@kydmasong.net`, and **Reply** goes to the visitor's address
+- [ ] The reCAPTCHA "I'm not a robot" checkbox appears (also in dark mode)
+- [ ] Automated contact-form security tests pass (bad, missing, expired, reused and foreign-site tokens: nothing saved, nothing emailed)
+- [ ] A contact page opened before a deploy, then submitted after it, shows "This page has been updated… please reload" and keeps the typed text
+- [ ] Note: the checkbox takes its light/dark colours from the theme active when it appears; switching theme afterwards does not restyle it (Google limitation)
+- [ ] Sending without ticking it shows an inline prompt and nothing is saved
+- [ ] Letting the tick expire (about 2 minutes) asks for a new tick; nothing is saved until it is ticked again
 
 ### Authentication
 - [ ] Visiting `/admin` while signed out redirects to `/admin/login`

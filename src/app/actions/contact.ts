@@ -3,6 +3,7 @@ import { headers } from "next/headers";
 import { z } from "zod";
 import { anonClient, isSupabaseConfigured } from "@/lib/supabase/clients";
 import { getSettings } from "@/lib/data";
+import { sendContactNotification } from "@/lib/email/contact-notification";
 
 export type ContactState = {
   ok: boolean;
@@ -31,27 +32,74 @@ function rateLimited(ip: string) {
   return recent.length > 5;
 }
 
-async function verifyTurnstile(token: string, ip: string) {
-  const secret = process.env.TURNSTILE_SECRET_KEY;
-  if (!secret) return true; // Turnstile not configured: honeypot + rate limits still apply.
-  if (!token) return false;
+// Google reCAPTCHA v2 Checkbox. Verification is mandatory: without the secret, nothing is accepted.
+// RECAPTCHA_SECRET_KEY is read only here, on the server; neither it nor the token is ever logged.
+type CaptchaResult = "ok" | "missing" | "expired" | "failed" | "unavailable" | "outdated";
+const RECAPTCHA_VERIFY_URL = "https://www.google.com/recaptcha/api/siteverify";
+
+// A solved checkbox is only accepted if Google says it was solved on one of our own sites,
+// so a token obtained on another website can never be replayed against this form.
+const ALLOWED_HOSTNAMES = new Set(["www.kydmasong.net", "kydmasong.net", "kydmasong-web.netlify.app", "localhost", "127.0.0.1"]);
+// Netlify deploy previews, branch deploys and deploy permalinks of this project only.
+const NETLIFY_DEPLOY_HOST = /^[a-z0-9-]+--kydmasong-web\.netlify\.app$/;
+export async function isAllowedRecaptchaHost(hostname: unknown): Promise<boolean> {
+  if (typeof hostname !== "string") return false;
+  const h = hostname.toLowerCase();
+  return ALLOWED_HOSTNAMES.has(h) || NETLIFY_DEPLOY_HOST.test(h);
+}
+
+async function verifyRecaptcha(token: string, ip: string): Promise<CaptchaResult> {
+  const secret = process.env.RECAPTCHA_SECRET_KEY;
+  if (!secret) {
+    console.error("[contact] RECAPTCHA_SECRET_KEY is not set; submission rejected.");
+    return "unavailable";
+  }
+  if (!token) return "missing";
   try {
-    const res = await fetch("https://challenges.cloudflare.com/turnstile/v0/siteverify", {
+    const body = new URLSearchParams({ secret, response: token });
+    if (ip !== "unknown") body.set("remoteip", ip);
+    const res = await fetch(RECAPTCHA_VERIFY_URL, {
       method: "POST",
-      body: new URLSearchParams({ secret, response: token, remoteip: ip }),
+      body,
       cache: "no-store",
+      signal: AbortSignal.timeout(8000),
     });
-    const json = (await res.json()) as { success?: boolean };
-    return json.success === true;
-  } catch {
-    return false;
+    if (!res.ok) {
+      console.error(`[contact] reCAPTCHA verify returned HTTP ${res.status}.`);
+      return "unavailable";
+    }
+    const json = (await res.json()) as { success?: boolean; hostname?: string; "error-codes"?: string[] };
+    if (json.success === true) {
+      if (await isAllowedRecaptchaHost(json.hostname)) return "ok";
+      // Log only the (public) hostname, never the token.
+      console.error(`[contact] reCAPTCHA solved on an unexpected hostname (${String(json.hostname).slice(0, 100)}); rejected.`);
+      return "failed";
+    }
+    const codes = (json["error-codes"] ?? []).filter((c) => /^[a-z-]+$/.test(c));
+    if (codes.includes("timeout-or-duplicate")) return "expired";
+    console.error(`[contact] reCAPTCHA verification failed: ${codes.join(", ") || "no error code"}.`);
+    return codes.includes("invalid-input-secret") || codes.includes("missing-input-secret") ? "unavailable" : "failed";
+  } catch (err) {
+    console.error(`[contact] reCAPTCHA verify request failed (${err instanceof Error ? err.name : "unknown error"}).`);
+    return "unavailable";
   }
 }
 
+const CAPTCHA_MESSAGES: Record<Exclude<CaptchaResult, "ok">, string> = {
+  missing: "Please tick \u201cI\u2019m not a robot\u201d before sending.",
+  expired: "The spam check expired. Please tick \u201cI\u2019m not a robot\u201d again.",
+  failed: "The spam check failed. Please tick \u201cI\u2019m not a robot\u201d and try again.",
+  unavailable: "The spam check is unavailable right now. Please try again shortly or email me directly.",
+  outdated: "This page has been updated since you opened it. Please reload the page and send your message again.",
+};
+
 export async function submitContact(_prev: ContactState, formData: FormData): Promise<ContactState> {
   // Honeypot: real people never fill this hidden field.
-  if (String(formData.get("company_website") ?? "").length > 0) {
-    return { ok: true, message: "Thank you. Your message has been sent." };
+  // Bot trap ("kx_hp_note", hidden from people and from autofill). Bots get a normal-looking reply.
+  // Logged (without any submitted content) so a real visitor being caught can never go unnoticed.
+  if (String(formData.get("kx_hp_note") ?? "").length > 0) {
+    console.warn("[contact] Bot trap field was filled; submission ignored (not saved, not emailed).");
+    return { ok: true, message: "Thank you. Your message has been sent, and I will reply as soon as I can." };
   }
 
   const h = await headers();
@@ -84,9 +132,12 @@ export async function submitContact(_prev: ContactState, formData: FormData): Pr
     return { ok: false, message: "Please check the highlighted fields.", errors: { enquiry_type: "Please choose an enquiry type." }, values };
   }
 
-  if (!(await verifyTurnstile(String(formData.get("cf-turnstile-response") ?? ""), ip))) {
-    return { ok: false, message: "The spam check failed. Please try again.", values };
-  }
+  // A form without the reCAPTCHA field at all comes from an outdated copy of this page (for example the
+  // old Turnstile form left open in a tab) or one where Google's script never ran: ask for a reload.
+  const captcha = formData.has("g-recaptcha-response")
+    ? await verifyRecaptcha(String(formData.get("g-recaptcha-response") ?? ""), ip)
+    : "outdated";
+  if (captcha !== "ok") return { ok: false, message: CAPTCHA_MESSAGES[captcha], values };
 
   if (!isSupabaseConfigured) return { ok: false, message: "The form is not connected yet. Please email instead." };
 
@@ -102,5 +153,8 @@ export async function submitContact(_prev: ContactState, formData: FormData): Pr
     // RLS rejects when the per-email rate limit is hit.
     return { ok: false, message: "Your message could not be sent. Please wait a few minutes or email directly.", values };
   }
+  // Email only after the enquiry is safely stored, so every protection above also guards the inbox.
+  // A failed email does not fail the submission: the enquiry is already in the admin inbox.
+  await sendContactNotification(parsed.data);
   return { ok: true, message: "Thank you. Your message has been sent, and I will reply as soon as I can." };
 }
