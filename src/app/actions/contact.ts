@@ -95,8 +95,11 @@ const CAPTCHA_MESSAGES: Record<Exclude<CaptchaResult, "ok">, string> = {
 
 export async function submitContact(_prev: ContactState, formData: FormData): Promise<ContactState> {
   // Honeypot: real people never fill this hidden field.
-  if (String(formData.get("company_website") ?? "").length > 0) {
-    return { ok: true, message: "Thank you. Your message has been sent." };
+  // Bot trap ("kx_hp_note", hidden from people and from autofill). Bots get a normal-looking reply.
+  // Logged (without any submitted content) so a real visitor being caught can never go unnoticed.
+  if (String(formData.get("kx_hp_note") ?? "").length > 0) {
+    console.warn("[contact] Bot trap field was filled; submission ignored (not saved, not emailed).");
+    return { ok: true, message: "Thank you. Your message has been sent, and I will reply as soon as I can." };
   }
 
   const h = await headers();

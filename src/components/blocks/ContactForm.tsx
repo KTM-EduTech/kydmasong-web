@@ -122,10 +122,21 @@ export function ContactForm({ enquiryTypes, privacyUrl, recaptchaSiteKey }: { en
         <textarea id="message" name="message" defaultValue={v.message} required minLength={10} maxLength={5000} rows={6} className={input} aria-invalid={!!e.message} aria-describedby={describedBy("message")} />
       </Field>
       {/* Honeypot */}
+      {/* Bot trap. Its name and label are deliberately meaningless so browser autofill and password
+          managers leave it empty (a field called "company website" was being autofilled for real visitors). */}
       <div aria-hidden className="absolute left-[-9999px] h-0 w-0 overflow-hidden">
         <label>
-          Company website
-          <input name="company_website" tabIndex={-1} autoComplete="off" />
+          Leave this field empty
+          <input
+            name="kx_hp_note"
+            type="text"
+            tabIndex={-1}
+            autoComplete="off"
+            data-1p-ignore
+            data-lpignore="true"
+            data-bwignore
+            data-form-type="other"
+          />
         </label>
       </div>
       <div>

@@ -31,7 +31,8 @@ const ok = (hostname = "deploy-preview-6--kydmasong-web.netlify.app") => ({ body
   await t("secret key not configured", { secret: false, fd: form({ "g-recaptcha-response": "t" }) }, { ok: false, saved: false, msg: /unavailable/ });
   await t("Google returns HTTP 500", { google: { status: 500, body: {} }, fd: form({ "g-recaptcha-response": "t" }) }, { ok: false, saved: false, msg: /unavailable/ });
   await t("Google unreachable / timeout", { google: "network", fd: form({ "g-recaptcha-response": "t" }) }, { ok: false, saved: false, msg: /unavailable/ });
-  await t("honeypot filled (bot)", { google: ok(), fd: form({ "g-recaptcha-response": "t", company_website: "spam" }) }, { ok: true, saved: false });
+  await t("honeypot filled (bot)", { google: ok(), fd: form({ "g-recaptcha-response": "t", kx_hp_note: "spam" }) }, { ok: true, saved: false });
+  await t("old trap field (autofilled company_website) is ignored", { google: ok(), fd: form({ "g-recaptcha-response": "t", company_website: "https://example.com" }) }, { ok: true, saved: true });
   await t("invalid fields + valid token", { google: ok(), fd: form({ "g-recaptcha-response": "t", email: "not-an-email" }) }, { ok: false, saved: false });
   await t("VALID on deploy preview", { google: ok(), fd: form({ "g-recaptcha-response": "t" }) }, { ok: true, saved: true, msg: /Thank you/ });
   await t("VALID on www.kydmasong.net", { google: ok("www.kydmasong.net"), fd: form({ "g-recaptcha-response": "t" }) }, { ok: true, saved: true });
