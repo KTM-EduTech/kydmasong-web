@@ -47,6 +47,17 @@ time: Reference
 | *Destination must start with / or https://* | Use a path or a full web address |
 | *A redirect cannot point to itself.* | The *From* and *To* addresses are the same |
 
+## Embeds
+
+| Problem | What to do |
+|---|---|
+| *This website is not on the approved list…* | Add its host name under **Settings → Embedded websites**, save, then return to the section |
+| The preview frame is blank or grey | The website probably refuses to be shown in other sites. Select **Check embedding**; if it is blocked, visitors see an "Open in a new tab" card |
+| *Needs a sign-in* | The content is private. Publish it to everyone on the web (for Google Sites: **Publish**, visible to anyone), then check again |
+| *No `<iframe>` was found* | Paste the embed code that starts with `<iframe`, or use a Website embed section with the plain address |
+| *…more than one `<iframe>`* | Add one Embed code section per iframe |
+| *Could not check: …took too long* | Try again later. The frame is still shown, with the link |
+
 ## Enquiries and email
 
 | Problem | What to do |

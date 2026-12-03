@@ -258,8 +258,18 @@ export function PageEditor({ page, sections, mediaUrls: initialUrls }: { page: P
       )}
 
       <Modal open={adding} onClose={() => setAdding(false)} title="Add a section" wide>
-        <ul className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
-          {sortedDefs.map((d) => (
+        <div className="space-y-6">
+          {[
+            { id: "content", title: "Page sections", defs: sortedDefs.filter((d) => d.category !== "embeds") },
+            { id: "embeds", title: "Embeds", hint: "Show content from other websites. Only websites approved in Settings → Embedded websites can be shown.", defs: sortedDefs.filter((d) => d.category === "embeds") },
+          ].map((group) => (
+            <section key={group.id} aria-labelledby={`add-${group.id}`}>
+              <h3 id={`add-${group.id}`} className="mb-1 text-sm font-semibold uppercase tracking-wider text-muted">
+                {group.title}
+              </h3>
+              {group.hint && <p className="mb-3 text-sm text-muted">{group.hint}</p>}
+            <ul className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
+              {group.defs.map((d) => (
             <li key={d.type}>
               <button
                 className="h-full w-full rounded-xl border border-line p-4 text-left transition hover:border-navy hover:bg-bg-alt"
@@ -280,6 +290,9 @@ export function PageEditor({ page, sections, mediaUrls: initialUrls }: { page: P
             </li>
           ))}
         </ul>
+            </section>
+          ))}
+        </div>
       </Modal>
     </div>
   );
