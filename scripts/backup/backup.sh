@@ -10,6 +10,7 @@
 #   check-dump            completeness of the dump against the live counts
 #   encrypt               encrypt everything into $OUT_FILE (needs BACKUP_PASSPHRASE)
 #   verify-encrypted      check the file is encrypted and decrypts into an identical copy ($WORK/check)
+#   init-local DIR        create a local Supabase project configured like the live one (TOTP on)
 #   start-target          start a disposable local Supabase (Docker) as the restore target
 #   restore               restore the decrypted copy into the target database (one transaction)
 #   verify-restore        counts, content, structure, id counters; then restore and check the Storage
@@ -141,9 +142,23 @@ step_verify_encrypted() {
   sha256sum "$OUT_FILE" | cut -d' ' -f1 | sed 's/^/SHA-256 of the encrypted file: /'
 }
 
+step_init_local() { # a local Supabase project configured like the live one (TOTP two-factor on)
+  local dir="$1"
+  mkdir -p "$dir"
+  supabase init --workdir "$dir" > /dev/null
+  python3 - "$dir/supabase/config.jsonc" <<'PY'
+import re, sys
+p = sys.argv[1]; s = open(p, encoding="utf-8").read()
+new, n = re.subn(r'("totp"\s*:\s*\{\s*"enroll_enabled"\s*:\s*)false(\s*,\s*"verify_enabled"\s*:\s*)false', r'\1true\2true', s)
+if n != 1:
+    raise SystemExit("backup.sh: could not enable TOTP two-factor in the local config")
+open(p, "w", encoding="utf-8").write(new)
+PY
+}
+
 step_start_target() {
-  rm -rf "$TARGET_DIR"; mkdir -p "$TARGET_DIR"
-  supabase init --workdir "$TARGET_DIR" > /dev/null
+  rm -rf "$TARGET_DIR"
+  step_init_local "$TARGET_DIR"
   # Only what the site needs: Postgres, Auth, REST, Storage and the API gateway.
   supabase start --workdir "$TARGET_DIR" \
     -x studio,imgproxy,mailpit,edge-runtime,logflare,vector,realtime,postgres-meta,supavisor > /dev/null
@@ -203,6 +218,7 @@ case "${1:-}" in
   check-dump) step_check_dump ;;
   encrypt) step_encrypt ;;
   verify-encrypted) step_verify_encrypted ;;
+  init-local) step_init_local "${2:?folder}" ;;
   start-target) step_start_target ;;
   restore) step_restore ;;
   verify-restore) step_verify_restore ;;

@@ -57,8 +57,7 @@ jobs:
 
       - name: Start the disposable SOURCE (this repository's migrations)
         run: |
-          mkdir -p "$SOURCE_DIR"
-          supabase init --workdir "$SOURCE_DIR" > /dev/null
+          scripts/backup/backup.sh init-local "$SOURCE_DIR"
           mkdir -p "$SOURCE_DIR/supabase/migrations"
           cp supabase/migrations/*.sql "$SOURCE_DIR/supabase/migrations/"
           supabase start --workdir "$SOURCE_DIR" -x "$EXCLUDE" > /dev/null
