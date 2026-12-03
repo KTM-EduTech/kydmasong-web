@@ -31,9 +31,13 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 15
     env:
-      PLAIN_DIR: ${{ runner.temp }}/backup-plain # outside the workspace; never uploaded
       OUT_FILE: out/kydmasong-db.tar.gz.gpg
     steps:
+      # The runner temp folder is outside the workspace, so nothing in it can be uploaded by mistake.
+      # (The `runner` context is not available in job-level env, so the path is set here.)
+      - name: Set the private working folder
+        run: echo "PLAIN_DIR=$RUNNER_TEMP/backup-plain" >> "$GITHUB_ENV"
+
       - name: Check secrets are set
         env:
           DB_URL: ${{ secrets.SUPABASE_DB_URL }}
