@@ -1,0 +1,106 @@
+# Backup recovery test: proves the backup pipeline (scripts/backup/backup.sh, the same code the weekly
+# production backup runs) can back up AND restore a working site, using SYNTHETIC data only.
+#
+# It never touches the live project: no secrets are used or available here. Two disposable local
+# Supabase stacks (Docker) run on GitHub's runner and are deleted at the end:
+#   source  this repository's migrations + synthetic content, users (admin with two-factor) and files
+#   target  an empty Supabase into which the encrypted backup is decrypted and restored
+# Then the restored site is checked: row counts, content hashes, structure (RLS, policies, triggers,
+# functions, grants, migration history), id counters, Storage files and an application smoke test
+# (the ORIGINAL admin password and two-factor secret must still work).
+name: Backup recovery test
+on:
+  pull_request:
+    paths:
+      - "scripts/backup/**"
+      - ".github/workflows/backup.yml"
+      - ".github/workflows/backup-recovery-test.yml"
+      - "supabase/migrations/**"
+  workflow_dispatch: {}
+permissions:
+  contents: read
+concurrency:
+  group: backup-recovery-test-${{ github.ref }}
+  cancel-in-progress: true
+defaults:
+  run:
+    shell: bash
+jobs:
+  recovery-test:
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    env:
+      SUPABASE_CLI_VERSION: "3.5.0"
+      # Test-only passphrase for a test archive of synthetic data (deliberately not a secret).
+      BACKUP_PASSPHRASE: synthetic-recovery-test-passphrase-not-secret
+      EXCLUDE: studio,imgproxy,mailpit,edge-runtime,logflare,vector,realtime,postgres-meta,supavisor
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - uses: supabase/setup-cli@689adcfb80d947100a1eab127289b97d1fb07b13 # v3.2.0
+        with:
+          version: ${{ env.SUPABASE_CLI_VERSION }}
+
+      - name: Set working folders
+        run: |
+          echo "WORK=$RUNNER_TEMP/backup-work" >> "$GITHUB_ENV"
+          echo "OUT_FILE=$RUNNER_TEMP/backup-out/kydmasong-db.tar.gz.gpg" >> "$GITHUB_ENV"
+          echo "SOURCE_DIR=$RUNNER_TEMP/source" >> "$GITHUB_ENV"
+
+      - name: Tool versions and unit tests
+        run: |
+          [ "$(supabase --version)" = "$SUPABASE_CLI_VERSION" ]
+          psql --version; python3 --version; docker --version
+          python3 scripts/backup/backup_check_test.py
+
+      - name: Start the disposable SOURCE (this repository's migrations)
+        run: |
+          mkdir -p "$SOURCE_DIR"
+          supabase init --workdir "$SOURCE_DIR" > /dev/null
+          mkdir -p "$SOURCE_DIR/supabase/migrations"
+          cp supabase/migrations/*.sql "$SOURCE_DIR/supabase/migrations/"
+          supabase start --workdir "$SOURCE_DIR" -x "$EXCLUDE" > /dev/null
+          supabase status --workdir "$SOURCE_DIR" -o env 2>/dev/null \
+            | sed -nE 's/^(API_URL|ANON_KEY|SERVICE_ROLE_KEY|DB_URL)="?([^"]*)"?$/\1=\2/p' > "$RUNNER_TEMP/source.env"
+          # Local development values (not secrets), renamed for backup.sh
+          sed -E 's/^API_URL=/SOURCE_API_URL=/; s/^ANON_KEY=/SOURCE_ANON_KEY=/; s/^SERVICE_ROLE_KEY=/SOURCE_SERVICE_KEY=/; s/^DB_URL=/SOURCE_DB_URL=/' \
+            "$RUNNER_TEMP/source.env" >> "$GITHUB_ENV"
+          [ "$(wc -l < "$RUNNER_TEMP/source.env")" = 4 ]
+
+      - name: Seed synthetic data (users with two-factor, content, files)
+        run: |
+          mkdir -p "$WORK"
+          python3 scripts/backup/ci_seed.py "$RUNNER_TEMP/known_admin.tsv"
+
+      - name: "Backup: capture, dump, check, encrypt, verify"
+        run: |
+          scripts/backup/backup.sh capture before
+          scripts/backup/backup.sh dump
+          scripts/backup/backup.sh capture after
+          scripts/backup/backup.sh check-dump
+          scripts/backup/backup.sh encrypt
+          scripts/backup/backup.sh verify-encrypted
+
+      - name: Stop the SOURCE (the restore must not depend on it)
+        run: supabase stop --no-backup --workdir "$SOURCE_DIR" > /dev/null
+
+      - name: "Restore into a new, empty Supabase"
+        run: |
+          scripts/backup/backup.sh start-target
+          scripts/backup/backup.sh restore
+
+      - name: Verify the restored site
+        run: |
+          export SMOKE_KNOWN_ADMIN="$(cat "$RUNNER_TEMP/known_admin.tsv")"
+          export SMOKE_REQUIRE_ADMIN_HASH=1
+          scripts/backup/backup.sh verify-restore
+
+      - name: Clean up
+        if: always()
+        run: |
+          scripts/backup/backup.sh stop-target || true
+          supabase stop --no-backup --workdir "$SOURCE_DIR" > /dev/null 2>&1 || true
+          scripts/backup/backup.sh cleanup || true
+          rm -rf "$RUNNER_TEMP/backup-out" "$RUNNER_TEMP/known_admin.tsv" "$RUNNER_TEMP/source.env"

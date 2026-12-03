@@ -6,8 +6,13 @@
                                     restore test into an empty database.
   completeness BEFORE AFTER DUMP    Every table counted in the live database must be in the dump with the
                                     same number of rows (as counted just before or just after the dump).
-  restored DUMP RESTORED SCHEMAS    Every table of the given schemas must have the same number of rows in
-                                    the restored database as in the dump.
+  restored DUMP RESTORED SCHEMAS    Every table of the given schemas ("*" = all) must have the same number
+                                    of rows in the restored database as in the dump.
+  hashes BEFORE AFTER RESTORED      Every table's restored content fingerprint (hash_rows.sql) must equal
+                                    the live one just before or just after the dump.
+  fingerprint SOURCE RESTORED       Structure (fingerprint.sql) must match: RLS, columns, constraints,
+                                    indexes, functions, triggers, policies, grants, sequences, migration
+                                    history; extensions of the source must all be installed.
 
 Count files are "schema.table<TAB>rows" lines. The repository is public and so are workflow logs, so
 these checks print table names and OK/MISMATCH only, never row counts or data. Exit code 1 = check failed.
@@ -87,13 +92,13 @@ def cmd_filter(path, schemas):
             out.write(text)
 
 
-def report(title, problems, checked):
+def report(title, problems, checked, noun="tables"):
     if problems:
         print(f"{title}: FAILED")
         for p in problems:
             print(f"  MISMATCH {p}")
         return 1
-    print(f"{title}: OK ({checked} tables)")
+    print(f"{title}: OK ({checked} {noun})")
     return 0
 
 
@@ -111,10 +116,67 @@ def cmd_completeness(before_path, after_path, dump_path):
     return report("Completeness (dump vs live database)", problems, len(set(before) | set(after)))
 
 
+def read_pairs(path):
+    """'key<TAB>value' lines (hash files)."""
+    pairs = {}
+    with open(path, encoding="utf-8") as f:
+        for line in f:
+            line = line.rstrip("\n")
+            if line:
+                k, _, v = line.partition("\t")
+                pairs[k] = v
+    return pairs
+
+
+def cmd_hashes(before_path, after_path, restored_path):
+    """Every table's restored content must equal the live content just before or just after the dump."""
+    before, after, restored = read_pairs(before_path), read_pairs(after_path), read_pairs(restored_path)
+    problems = []
+    for table in sorted(set(before) | set(after)):
+        r = restored.get(table)
+        if r is None:
+            problems.append(f"{table}: missing after restore")
+        elif r not in (before.get(table), after.get(table)):
+            problems.append(f"{table}: restored content differs from the live database")
+    return report("Content check (restored data vs live database)", problems, len(set(before) | set(after)))
+
+
+def read_fingerprint(path):
+    fp = {}
+    with open(path, encoding="utf-8") as f:
+        for line in f:
+            line = line.rstrip("\n")
+            if line:
+                kind, key, value = (line.split("\t") + ["", ""])[:3]
+                fp[(kind, key)] = value
+    return fp
+
+
+def cmd_fingerprint(source_path, restored_path):
+    """Structure must match exactly; extensions: the restore must have at least the source's."""
+    src, dst = read_fingerprint(source_path), read_fingerprint(restored_path)
+    problems = []
+    for key in sorted(set(src) | set(dst)):
+        kind, name = key
+        if kind == "extension":
+            if key in src and key not in dst:
+                problems.append(f"extension {name}: not installed after restore")
+            continue
+        if key not in dst:
+            problems.append(f"{kind} {name}: missing after restore")
+        elif key not in src:
+            problems.append(f"{kind} {name}: present after restore but not in the source")
+        elif src[key] != dst[key]:
+            problems.append(f"{kind} {name}: differs after restore")
+    kinds = sorted({k for k, _ in src})
+    return report(f"Structure check ({', '.join(kinds)})", problems, len(src), "items")
+
+
 def cmd_restored(dump_path, restored_path, schemas):
     keep = set(schemas.split(","))
-    dump = {t: n for t, n in read_counts(dump_path).items() if t.split(".", 1)[0] in keep}
-    restored = read_counts(restored_path)
+    match = (lambda t: True) if schemas == "*" else (lambda t: t.split(".", 1)[0] in keep)
+    dump = {t: n for t, n in read_counts(dump_path).items() if match(t)}
+    restored = {t: n for t, n in read_counts(restored_path).items() if match(t)}
     problems = []
     for table in sorted(set(dump) | set(restored)):
         if table not in restored:
@@ -141,6 +203,10 @@ def main(argv):
         return cmd_completeness(*args)
     if cmd == "restored" and len(args) == 3:
         return cmd_restored(*args)
+    if cmd == "hashes" and len(args) == 3:
+        return cmd_hashes(*args)
+    if cmd == "fingerprint" and len(args) == 2:
+        return cmd_fingerprint(*args)
     raise SystemExit(__doc__)
 
 

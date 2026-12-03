@@ -1,26 +1,22 @@
-# Weekly database backup (Supabase's free plan has no automatic backups).
+# Weekly database and Storage backup of the LIVE site (Supabase's free plan has no automatic backups).
+# Currently DISABLED in GitHub (Actions > Weekly database backup); enable only with Kyd's approval.
 #
 # Requires two repository secrets (Settings > Secrets and variables > Actions):
-#   SUPABASE_DB_URL    Supabase > Connect > Session pooler connection string (URI),
-#                      with the database password filled in.
-#   BACKUP_PASSPHRASE  A long random passphrase (at least 24 characters). Keep a copy in your
-#                      password manager: without it the backups cannot be opened.
+#   SUPABASE_DB_URL    Supabase > Connect > Session pooler connection string (URI) with the password
+#   BACKUP_PASSPHRASE  a long random passphrase (at least 24 characters), kept in a password manager
 #
-# What one run does (any failure stops the run before the upload):
-#   1. Counts the rows of every table in the live database (read-only transaction).
-#   2. Dumps roles, schema and data with the pinned Supabase CLI, as Supabase's backup guide describes.
-#      The data includes the admin sign-in accounts (auth.users).
-#   3. Counts the rows again, and checks the dump contains every table with the same number of rows.
-#   4. Encrypts the three files (OpenPGP, AES-256), checks the result is encrypted and decrypts back
-#      to identical files.
-#   5. Restores the decrypted copy into a temporary empty database on the runner (Supabase's own local
-#      Postgres 17) and checks every table of the site's data has the same number of rows.
-#   6. Deletes every unencrypted file and uploads only the encrypted one.
-#
-# This repository is public, and anyone signed in to GitHub can download artifacts and read logs.
-# That is why only the encrypted file is uploaded and the logs never show row counts or data.
-#
-# To open a backup:  gpg --decrypt kydmasong-db.tar.gz.gpg | tar xz   (see docs/DEPLOYMENT.md, section 5)
+# Every run (scripts/backup/backup.sh; the same code is tested on every pull request by
+# backup-recovery-test.yml with synthetic data):
+#   1. counts rows, hashes content and records the structure of the live database (read-only)
+#   2. dumps roles, schema, data, migration history and the policies/triggers on Supabase-managed
+#      tables with the pinned Supabase CLI, and downloads every Storage file with checksums
+#   3. checks the dump is complete (every table in the CLI's scope, same rows as the live database)
+#   4. encrypts everything (OpenPGP, AES-256) and checks it decrypts into an identical copy
+#   5. restores that decrypted copy into a disposable local Supabase on the runner and checks rows,
+#      content, structure, id counters, Storage files, and runs an application smoke test
+#   6. deletes every unencrypted file and uploads only the encrypted file (kept 90 days)
+# Any failure stops the run before the upload. Logs never show data, row counts or secrets.
+# Coverage, exclusions and the recovery procedure: docs/DISASTER-RECOVERY.md.
 name: Weekly database backup
 on:
   schedule:
@@ -33,161 +29,79 @@ concurrency:
   cancel-in-progress: false
 defaults:
   run:
-    shell: bash # runs with -e -o pipefail: any failing command, also inside a pipe, stops the job
+    shell: bash # -e -o pipefail
 jobs:
   backup:
     runs-on: ubuntu-latest
-    timeout-minutes: 30
+    timeout-minutes: 45
     env:
-      OUT_FILE: out/kydmasong-db.tar.gz.gpg
-      SUPABASE_CLI_VERSION: "3.5.0" # pinned; change only after testing a new version
-      # The temporary restore database started by `supabase db start` (local to the runner only).
-      RESTORE_URL: postgresql://postgres:postgres@127.0.0.1:54322/postgres
-      PSQL_OPTS: -X -q -At -v ON_ERROR_STOP=1
+      SUPABASE_CLI_VERSION: "3.5.0" # pinned; change only after the recovery test passes with the new version
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
 
-      # The runner temp folder is outside the workspace, so nothing in it can be uploaded by mistake.
-      # (The `runner` context is not available in job-level env, so the paths are set here.)
-      - name: Set the private working folders
+      - name: Set working folders (outside the workspace, never uploaded)
         run: |
-          echo "PLAIN_DIR=$RUNNER_TEMP/backup-plain" >> "$GITHUB_ENV"
-          echo "CHECK_DIR=$RUNNER_TEMP/backup-check" >> "$GITHUB_ENV"
-          echo "COUNTS_DIR=$RUNNER_TEMP/backup-counts" >> "$GITHUB_ENV"
-          echo "RESTORE_PROJECT=$RUNNER_TEMP/restore-project" >> "$GITHUB_ENV"
+          echo "WORK=$RUNNER_TEMP/backup-work" >> "$GITHUB_ENV"
+          echo "OUT_FILE=$RUNNER_TEMP/backup-out/kydmasong-db.tar.gz.gpg" >> "$GITHUB_ENV"
 
       - name: Check secrets are set
         env:
-          DB_URL: ${{ secrets.SUPABASE_DB_URL }}
-          PASSPHRASE: ${{ secrets.BACKUP_PASSPHRASE }}
+          SOURCE_DB_URL: ${{ secrets.SUPABASE_DB_URL }}
+          BACKUP_PASSPHRASE: ${{ secrets.BACKUP_PASSPHRASE }}
         run: |
           ok=1
-          [ -n "$DB_URL" ] || { echo "::error::Secret SUPABASE_DB_URL is not set."; ok=0; }
-          [ -n "$PASSPHRASE" ] || { echo "::error::Secret BACKUP_PASSPHRASE is not set."; ok=0; }
-          if [ -n "$PASSPHRASE" ] && [ "${#PASSPHRASE}" -lt 24 ]; then
+          [ -n "$SOURCE_DB_URL" ] || { echo "::error::Secret SUPABASE_DB_URL is not set."; ok=0; }
+          [ -n "$BACKUP_PASSPHRASE" ] || { echo "::error::Secret BACKUP_PASSPHRASE is not set."; ok=0; }
+          if [ -n "$BACKUP_PASSPHRASE" ] && [ "${#BACKUP_PASSPHRASE}" -lt 24 ]; then
             echo "::error::BACKUP_PASSPHRASE must be at least 24 characters."; ok=0
           fi
           [ "$ok" = 1 ]
 
-      - uses: supabase/setup-cli@v1
+      - uses: supabase/setup-cli@689adcfb80d947100a1eab127289b97d1fb07b13 # v3.2.0
         with:
           version: ${{ env.SUPABASE_CLI_VERSION }}
 
-      - name: Check the tool versions
+      - name: Tool versions
         run: |
           [ "$(supabase --version)" = "$SUPABASE_CLI_VERSION" ] || { echo "::error::Unexpected Supabase CLI version."; exit 1; }
-          psql --version
+          psql --version; python3 --version; docker --version
 
-      - name: Count rows in the live database (before the dump, read-only)
+      - name: "Backup: capture, dump, check (read-only on the live database)"
         env:
-          DB_URL: ${{ secrets.SUPABASE_DB_URL }}
+          SOURCE_DB_URL: ${{ secrets.SUPABASE_DB_URL }}
         run: |
-          umask 077
-          mkdir -p "$COUNTS_DIR"
-          psql "$DB_URL" $PSQL_OPTS -F $'\t' -v scope=full -f scripts/backup/count_rows.sql > "$COUNTS_DIR/before.tsv"
-          echo "Tables counted: $(wc -l < "$COUNTS_DIR/before.tsv")"
+          scripts/backup/backup.sh capture before
+          scripts/backup/backup.sh dump
+          scripts/backup/backup.sh capture after
+          scripts/backup/backup.sh check-dump
 
-      - name: Dump roles, schema and data
+      - name: Encrypt and verify
         env:
-          DB_URL: ${{ secrets.SUPABASE_DB_URL }}
+          BACKUP_PASSPHRASE: ${{ secrets.BACKUP_PASSPHRASE }}
         run: |
-          umask 077
-          mkdir -p "$PLAIN_DIR"
-          supabase db dump --db-url "$DB_URL" --role-only -f "$PLAIN_DIR/roles.sql"
-          supabase db dump --db-url "$DB_URL" -f "$PLAIN_DIR/schema.sql"
-          supabase db dump --db-url "$DB_URL" --data-only --use-copy \
-            -x storage.buckets_vectors -x storage.vector_indexes -f "$PLAIN_DIR/data.sql"
-          test -s "$PLAIN_DIR/schema.sql"
-          test -s "$PLAIN_DIR/data.sql"
-          test -f "$PLAIN_DIR/roles.sql"
+          scripts/backup/backup.sh encrypt
+          scripts/backup/backup.sh verify-encrypted
 
-      - name: Count rows in the live database (after the dump, read-only)
+      - name: Restore test in a disposable local Supabase (runner only)
         env:
-          DB_URL: ${{ secrets.SUPABASE_DB_URL }}
-        run: psql "$DB_URL" $PSQL_OPTS -F $'\t' -v scope=full -f scripts/backup/count_rows.sql > "$COUNTS_DIR/after.tsv"
-
-      - name: Check the backup is complete
+          SMOKE_REQUIRE_ADMIN_HASH: "1"
         run: |
-          python3 scripts/backup/backup_check.py copy-counts "$PLAIN_DIR/data.sql" > "$COUNTS_DIR/dump.tsv"
-          python3 scripts/backup/backup_check.py completeness "$COUNTS_DIR/before.tsv" "$COUNTS_DIR/after.tsv" "$COUNTS_DIR/dump.tsv"
+          scripts/backup/backup.sh start-target
+          scripts/backup/backup.sh restore
+          scripts/backup/backup.sh verify-restore
 
-      - name: Encrypt
-        env:
-          PASSPHRASE: ${{ secrets.BACKUP_PASSPHRASE }}
-        run: |
-          umask 077
-          mkdir -p out
-          export GNUPGHOME="$RUNNER_TEMP/gnupg"; mkdir -p "$GNUPGHOME"
-          tar czf - -C "$PLAIN_DIR" roles.sql schema.sql data.sql |
-            gpg --batch --yes --pinentry-mode loopback --passphrase-fd 3 \
-                --symmetric --cipher-algo AES256 \
-                --s2k-mode 3 --s2k-digest-algo SHA512 --s2k-count 65011712 \
-                -o "$OUT_FILE" 3< <(printf '%s\n' "$PASSPHRASE")
-
-      - name: Verify the encrypted file
-        env:
-          PASSPHRASE: ${{ secrets.BACKUP_PASSPHRASE }}
-        run: |
-          export GNUPGHOME="$RUNNER_TEMP/gnupg"
-          # 1. Only one file will be uploaded, and it is OpenPGP passphrase-encrypted data.
-          [ "$(find out -type f | wc -l)" = 1 ]
-          packets=$(gpg --batch --list-packets --pinentry-mode loopback --passphrase-fd 3 \
-                      "$OUT_FILE" 3< <(printf '%s\n' "$PASSPHRASE") 2>/dev/null | grep -E '^:(symkey enc|aead encrypted|encrypted data)' || true)
-          echo "$packets" | grep -q '^:symkey enc packet' || { echo "::error::Output is not passphrase-encrypted."; exit 1; }
-          # 2. It does not contain readable SQL.
-          if grep -aq -e 'CREATE TABLE' -e 'COPY ' -e 'INSERT INTO' "$OUT_FILE"; then
-            echo "::error::Readable SQL found in the output file."; exit 1
-          fi
-          # 3. It decrypts with the passphrase into files identical to the dump.
-          umask 077
-          mkdir -p "$CHECK_DIR"
-          gpg --batch --quiet --pinentry-mode loopback --passphrase-fd 3 --decrypt "$OUT_FILE" \
-            3< <(printf '%s\n' "$PASSPHRASE") | tar xzf - -C "$CHECK_DIR"
-          for f in roles.sql schema.sql data.sql; do cmp "$PLAIN_DIR/$f" "$CHECK_DIR/$f"; done
-          ls -l "$OUT_FILE"
-          sha256sum "$OUT_FILE"
-
-      - name: Start a temporary empty database (runner only)
-        run: |
-          mkdir -p "$RESTORE_PROJECT"
-          supabase init --workdir "$RESTORE_PROJECT"
-          supabase db start --workdir "$RESTORE_PROJECT"
-
-      - name: Restore test (from the decrypted copy)
-        run: |
-          # Supabase's own restore order: roles, schema, then data with triggers disabled.
-          # Only the site's own data (public, private) is loaded: auth and storage are managed by
-          # Supabase and differ between versions; they are covered by the completeness check above.
-          python3 scripts/backup/backup_check.py filter "$CHECK_DIR/data.sql" public,private > "$CHECK_DIR/data-app.sql"
-          psql "$RESTORE_URL" $PSQL_OPTS --single-transaction \
-            -f "$CHECK_DIR/roles.sql" \
-            -f "$CHECK_DIR/schema.sql" \
-            -c 'SET session_replication_role = replica' \
-            -f "$CHECK_DIR/data-app.sql" > /dev/null
-          psql "$RESTORE_URL" $PSQL_OPTS -F $'\t' -v scope=app -f scripts/backup/count_rows.sql > "$COUNTS_DIR/restored.tsv"
-          python3 scripts/backup/backup_check.py restored "$COUNTS_DIR/dump.tsv" "$COUNTS_DIR/restored.tsv" public,private
-          # Id counters must be restored too, or new rows after a restore would clash with old ones.
-          behind=$(psql "$RESTORE_URL" $PSQL_OPTS -f scripts/backup/check_sequences.sql)
-          if [ -n "$behind" ]; then echo "::error::Id counters not restored:"; echo "$behind"; exit 1; fi
-          echo "Id counters: OK"
-
-      - name: Stop the temporary database
+      - name: Delete the disposable database and every unencrypted file
         if: always()
         run: |
-          if [ -d "$RESTORE_PROJECT/supabase" ]; then
-            supabase stop --no-backup --workdir "$RESTORE_PROJECT" || true
-          fi
+          scripts/backup/backup.sh stop-target || true
+          scripts/backup/backup.sh cleanup
 
-      - name: Delete the unencrypted files
-        if: always()
-        run: rm -rf "$PLAIN_DIR" "$CHECK_DIR" "$COUNTS_DIR" "$RUNNER_TEMP/gnupg"
-
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: kydmasong-db-${{ github.run_id }}
-          path: out/kydmasong-db.tar.gz.gpg
+          path: ${{ env.OUT_FILE }}
           retention-days: 90
           compression-level: 0 # already compressed and encrypted
           if-no-files-found: error

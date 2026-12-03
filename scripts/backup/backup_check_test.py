@@ -127,6 +127,63 @@ class Restored(unittest.TestCase):
         self.assertEqual(code, 1)
 
 
+class Hashes(unittest.TestCase):
+    def run_check(self, before, after, restored):
+        return quiet(bc.cmd_hashes, write(before), write(after), write(restored))
+
+    def test_matching_content_passes(self):
+        self.assertEqual(self.run_check("public.pages\taaa\n", "public.pages\taaa\n", "public.pages\taaa\n")[0], 0)
+
+    def test_content_written_during_dump_passes(self):
+        self.assertEqual(self.run_check("public.log\taaa\n", "public.log\tbbb\n", "public.log\tbbb\n")[0], 0)
+
+    def test_changed_content_fails_without_printing_hashes(self):
+        code, out = self.run_check("public.pages\taaa\n", "public.pages\taaa\n", "public.pages\tccc\n")
+        self.assertEqual(code, 1)
+        self.assertIn("MISMATCH public.pages", out)
+        self.assertNotIn("ccc", out)
+
+    def test_missing_table_fails(self):
+        self.assertEqual(self.run_check("auth.users\taaa\n", "auth.users\taaa\n", "")[0], 1)
+
+
+class Fingerprint(unittest.TestCase):
+    SRC = ("policy\tstorage.objects.media_insert\tm1\ntrigger\tauth.users.on_auth_user_created\tt1\n"
+           "extension\tpgcrypto\tinstalled\nmigration\t20261122132036\tschema\n")
+
+    def run_check(self, src, dst):
+        return quiet(bc.cmd_fingerprint, write(src), write(dst))
+
+    def test_identical_structure_passes(self):
+        self.assertEqual(self.run_check(self.SRC, self.SRC)[0], 0)
+
+    def test_extra_extensions_in_restore_are_fine(self):
+        self.assertEqual(self.run_check(self.SRC, self.SRC + "extension\tpg_graphql\tinstalled\n")[0], 0)
+
+    def test_missing_extension_fails(self):
+        dst = self.SRC.replace("extension\tpgcrypto\tinstalled\n", "")
+        code, out = self.run_check(self.SRC, dst)
+        self.assertEqual(code, 1)
+        self.assertIn("extension pgcrypto", out)
+
+    def test_missing_storage_policy_fails(self):
+        code, out = self.run_check(self.SRC, self.SRC.replace("policy\tstorage.objects.media_insert\tm1\n", ""))
+        self.assertEqual(code, 1)
+        self.assertIn("policy storage.objects.media_insert: missing", out)
+
+    def test_missing_trigger_on_managed_table_fails(self):
+        self.assertEqual(self.run_check(self.SRC, self.SRC.replace("trigger\tauth.users.on_auth_user_created\tt1\n", ""))[0], 1)
+
+    def test_changed_function_or_policy_fails(self):
+        self.assertEqual(self.run_check(self.SRC, self.SRC.replace("\tm1\n", "\tm2\n"))[0], 1)
+
+    def test_missing_migration_history_fails(self):
+        self.assertEqual(self.run_check(self.SRC, self.SRC.replace("migration\t20261122132036\tschema\n", ""))[0], 1)
+
+    def test_unexpected_extra_policy_fails(self):
+        self.assertEqual(self.run_check(self.SRC, self.SRC + "policy\tpublic.pages.extra\tm9\n")[0], 1)
+
+
 class CommandLine(unittest.TestCase):
     def test_exit_code_is_1_on_failure(self):
         script = os.path.join(os.path.dirname(__file__), "backup_check.py")
