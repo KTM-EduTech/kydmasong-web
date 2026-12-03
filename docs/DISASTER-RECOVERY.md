@@ -16,7 +16,8 @@ this GitHub repository; Netlify settings are listed in docs/DEPLOYMENT.md.
    structure fingerprint, and a list of tables holding data that the CLI does not dump.
 2. **Dump:** `roles.sql`, `schema.sql`, `data.sql` (Supabase's documented method), plus
    `migrations_schema.sql`/`migrations_data.sql` (migration history), `extensions.sql`,
-   `platform_objects.sql` (policies and triggers on Supabase-managed tables), and every Storage file
+   `platform_objects.sql` (policies and triggers on Supabase-managed tables), `privileges.sql` (exact
+   privileges of anon, authenticated, service_role and PUBLIC), and every Storage file
    with `storage/manifest.json` (bucket settings, paths, sizes, SHA-256).
 3. **Completeness:** every table in scope must be in the dump with the same rows as the live database
    (counted just before or just after the dump); every Storage file must download with the size and
@@ -37,7 +38,8 @@ Each run also prints, by name, every table that holds data but is outside the du
 | Item | In the backup? | How | Verified by restore test |
 |---|---|---|---|
 | Site content (`public`, `private` tables) | **Yes** | `schema.sql` + `data.sql` | Rows, content hashes, structure |
-| Functions, triggers, RLS policies, grants on the site's tables | **Yes** | `schema.sql` | Structure fingerprint |
+| Functions, triggers, RLS policies on the site's tables | **Yes** | `schema.sql` | Structure fingerprint |
+| Exact privileges (anon, authenticated, service_role, PUBLIC) | **Yes** | `privileges.sql` (a new project's default privileges would otherwise widen them; found by the recovery test) | Structure fingerprint (grants) |
 | Id counters (sequences) | **Yes** | `data.sql` (setval) | Every counter ≥ highest id |
 | Admin accounts: `auth.users` incl. password hashes, `auth.identities` | **Yes** | `data.sql` | Rows and keys; synthetic admin signs in with the **original** password (local Supabase) |
 | Two-factor factors (`auth.mfa_factors`) | **Yes (rows)** | `data.sql` | Synthetic admin passes two-factor with the **original** secret (local Supabase). **Not verified for a hosted project**: see 4.3 |
@@ -98,7 +100,7 @@ python3 scripts/backup/pg_env.py RESTORE_URL psql --single-transaction -v ON_ERR
   -c 'SET session_replication_role = replica' \
   -f restore/data.sql -f restore/migrations_data.sql \
   -c 'SET session_replication_role = origin' \
-  -f restore/platform_objects.sql
+  -f restore/platform_objects.sql -f restore/privileges.sql
 ```
 
 If it fails, nothing is changed: fix the cause (often a missing extension; enable it under

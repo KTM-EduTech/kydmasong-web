@@ -97,6 +97,8 @@ step_dump() {
   psql_src -c "select format('CREATE SCHEMA IF NOT EXISTS %I; CREATE EXTENSION IF NOT EXISTS %I WITH SCHEMA %I CASCADE;', n.nspname, e.extname, n.nspname) from pg_extension e join pg_namespace n on n.oid = e.extnamespace where e.extname <> 'plpgsql' order by e.extname" > "$PLAIN/extensions.sql"
   # Policies and triggers on Supabase-managed tables (not in the schema dump).
   psql_src -f "$HERE/platform_objects.sql" > "$PLAIN/platform_objects.sql"
+  # Exact privileges (a new project's default privileges would otherwise widen them on restore).
+  psql_src -f "$HERE/privileges.sql" > "$PLAIN/privileges.sql"
   cp "$SRC/excluded.tsv" "$PLAIN/excluded_tables.tsv"
   # Storage: the files themselves, with a manifest of sizes and checksums.
   mkdir -p "$PLAIN/storage"
@@ -170,8 +172,8 @@ step_start_target() {
 
 step_restore() {
   target_env
-  # Supabase's documented order, plus the pieces its dumps leave out (migration history, objects on
-  # managed tables). One transaction: any error leaves the target unchanged and fails the run.
+  # Supabase's documented order, plus the pieces its dumps leave out (extensions, migration history,
+  # objects on managed tables) and the exact privileges, applied last. One transaction: any error leaves the target unchanged and fails the run.
   psql_dst --single-transaction \
     -f "$CHECK/roles.sql" \
     -f "$CHECK/extensions.sql" \
@@ -181,7 +183,8 @@ step_restore() {
     -f "$CHECK/data.sql" \
     -f "$CHECK/migrations_data.sql" \
     -c 'SET session_replication_role = origin' \
-    -f "$CHECK/platform_objects.sql" > /dev/null
+    -f "$CHECK/platform_objects.sql" \
+    -f "$CHECK/privileges.sql" > /dev/null
   echo "Database restore: OK"
 }
 

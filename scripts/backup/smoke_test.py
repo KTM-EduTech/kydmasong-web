@@ -189,16 +189,18 @@ def main():
                           "message": "Restore smoke test message.", "consent": True}, headers={"Prefer": "return=minimal"})
         check("contact form insert works for visitors", s == 201)
 
-        # 4. Media (Storage) rules
-        path = f"/storage/v1/object/media/smoke/{secrets.token_hex(4)}.txt"
-        s, _ = call("POST", path, ANON, raw=b"smoke", headers={"Content-Type": "text/plain"})
+        # 4. Media (Storage) rules. A real PNG, a type the media bucket accepts, so that a refusal can
+        # only come from the upload policy, not from the bucket's file-type limit.
+        png = base64.b64decode("iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mP8z8BQDwAEhQGAhKmMIQAAAABJRU5ErkJggg==")
+        path = f"/storage/v1/object/media/smoke/{secrets.token_hex(4)}.png"
+        s, _ = call("POST", path, ANON, raw=png, headers={"Content-Type": "image/png"})
         check("visitor cannot upload media (storage policy restored)", s >= 400)
-        s, _ = call("POST", path, ANON, aal2, raw=b"smoke", headers={"Content-Type": "text/plain"})
+        s, _ = call("POST", path, ANON, aal2, raw=png, headers={"Content-Type": "image/png"})
         check("admin (aal2) can upload media (storage policy restored)", s in (200, 201))
         s, body = call("GET", path.replace("/object/media/", "/object/public/media/"), ANON)
-        check("uploaded media is publicly readable", s == 200 and body == b"smoke")
-        s, _ = call("DELETE", "/storage/v1/object/media", ANON, aal2, body={"prefixes": [path.split("/media/", 1)[1]]})
-        check("admin can delete media", s == 200)
+        check("uploaded media is publicly readable", s == 200 and body == png)
+        s, deleted = call("DELETE", "/storage/v1/object/media", ANON, aal2, body={"prefixes": [path.split("/media/", 1)[1]]})
+        check("admin can delete media", s == 200 and isinstance(deleted, list) and len(deleted) == 1)
     finally:
         call("DELETE", f"/auth/v1/admin/users/{uid}", SERVICE)
         sql("delete from public.redirects where source like '/smoke-%'")
