@@ -74,8 +74,22 @@ Add repository secrets in GitHub → *Settings → Secrets and variables → Act
 
 - `SITE_URL` = `https://www.kydmasong.net` and `CRON_SECRET` (same value as the website) → enables
   `.github/workflows/keepalive.yml` (daily ping so the free Supabase project is never paused).
-- `SUPABASE_DB_URL` = Supabase → *Connect → Session pooler* URI with your database password → enables
-  `.github/workflows/backup.yml` (weekly dump kept 90 days under *Actions → artifacts*).
+- `SUPABASE_DB_URL` = Supabase → *Connect → Session pooler* URI with your database password, and
+  `BACKUP_PASSPHRASE` = a long random passphrase (at least 24 characters; keep a copy in your password
+  manager) → enable `.github/workflows/backup.yml` (weekly dump kept 90 days under *Actions → artifacts*).
+
+The repository is public, and anyone signed in to GitHub can download artifacts from a public repository, so
+the backup is encrypted before it is uploaded. The job writes the dump outside the workspace, encrypts it
+(OpenPGP, AES-256), checks that the file is encrypted, contains no readable SQL and decrypts back to the
+original, deletes the unencrypted copy, and only then uploads `kydmasong-db.tar.gz.gpg`. If any step fails,
+nothing is uploaded. To open a backup (GnuPG is built into Linux; on macOS install GPG Suite, on Windows
+Gpg4win):
+
+```bash
+gpg --decrypt kydmasong-db.tar.gz.gpg | tar xz   # asks for BACKUP_PASSPHRASE; gives schema.sql and data.sql
+```
+
+Restore into a new, empty Supabase project only, never over the live database.
 
 ## 6. Database changes
 

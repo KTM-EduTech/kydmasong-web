@@ -3,14 +3,16 @@
 # Requires two repository secrets (Settings > Secrets and variables > Actions):
 #   SUPABASE_DB_URL    Supabase > Connect > Session pooler connection string (URI),
 #                      with the database password filled in.
-#   BACKUP_PASSPHRASE  A long random passphrase. Keep a copy in your password manager:
-#                      without it the backups cannot be opened.
+#   BACKUP_PASSPHRASE  A long random passphrase (at least 24 characters). Keep a copy in
+#                      your password manager: without it the backups cannot be opened.
 #
 # This repository is public, and anyone signed in to GitHub can download workflow
-# artifacts from a public repository. The dump is therefore encrypted (AES-256, gpg)
-# before upload; only the encrypted file is stored. Retention: 90 days.
+# artifacts from a public repository. So the dump is written outside the workspace,
+# encrypted (OpenPGP, AES-256, passphrase-based), checked, and only the encrypted file
+# is uploaded. The job stops before the upload if any check fails.
 #
-# To open a backup:  gpg --decrypt kydmasong-db.tar.gz.gpg | tar xz
+# To open a backup (see docs/DEPLOYMENT.md, section 5):
+#   gpg --decrypt kydmasong-db.tar.gz.gpg | tar xz
 name: Weekly database backup
 on:
   schedule:
@@ -18,48 +20,95 @@ on:
   workflow_dispatch: {}
 permissions:
   contents: read
+concurrency:
+  group: database-backup
+  cancel-in-progress: false
+defaults:
+  run:
+    shell: bash # runs with -e -o pipefail: any failing command, also inside a pipe, stops the job
 jobs:
   backup:
     runs-on: ubuntu-latest
     timeout-minutes: 15
+    env:
+      PLAIN_DIR: ${{ runner.temp }}/backup-plain # outside the workspace; never uploaded
+      OUT_FILE: out/kydmasong-db.tar.gz.gpg
     steps:
       - name: Check secrets are set
         env:
           DB_URL: ${{ secrets.SUPABASE_DB_URL }}
           PASSPHRASE: ${{ secrets.BACKUP_PASSPHRASE }}
         run: |
-          missing=0
-          [ -n "$DB_URL" ] || { echo "::error::Secret SUPABASE_DB_URL is not set."; missing=1; }
-          [ -n "$PASSPHRASE" ] || { echo "::error::Secret BACKUP_PASSPHRASE is not set."; missing=1; }
-          exit $missing
+          ok=1
+          [ -n "$DB_URL" ] || { echo "::error::Secret SUPABASE_DB_URL is not set."; ok=0; }
+          [ -n "$PASSPHRASE" ] || { echo "::error::Secret BACKUP_PASSPHRASE is not set."; ok=0; }
+          if [ -n "$PASSPHRASE" ] && [ "${#PASSPHRASE}" -lt 24 ]; then
+            echo "::error::BACKUP_PASSPHRASE must be at least 24 characters."; ok=0
+          fi
+          [ "$ok" = 1 ]
+
       - uses: supabase/setup-cli@v1
         with:
           version: latest
+
       - name: Dump schema and data
         env:
           DB_URL: ${{ secrets.SUPABASE_DB_URL }}
         run: |
           umask 077
-          mkdir -p "$RUNNER_TEMP/backup"
-          supabase db dump --db-url "$DB_URL" -f "$RUNNER_TEMP/backup/schema.sql"
-          supabase db dump --db-url "$DB_URL" --data-only -f "$RUNNER_TEMP/backup/data.sql"
-          # Fail if the dump is empty rather than storing a useless backup.
-          test -s "$RUNNER_TEMP/backup/schema.sql"
-          grep -q "site_settings" "$RUNNER_TEMP/backup/data.sql"
-          wc -c "$RUNNER_TEMP/backup/"*.sql
+          mkdir -p "$PLAIN_DIR"
+          supabase db dump --db-url "$DB_URL" -f "$PLAIN_DIR/schema.sql"
+          supabase db dump --db-url "$DB_URL" --data-only -f "$PLAIN_DIR/data.sql"
+          # Refuse to keep an empty or partial backup.
+          test -s "$PLAIN_DIR/schema.sql"
+          grep -q 'CREATE TABLE.*site_settings' "$PLAIN_DIR/schema.sql"
+          grep -q 'site_settings' "$PLAIN_DIR/data.sql"
+          wc -c "$PLAIN_DIR"/*.sql
+
       - name: Encrypt
         env:
           PASSPHRASE: ${{ secrets.BACKUP_PASSPHRASE }}
         run: |
+          umask 077
           mkdir -p out
-          tar czf - -C "$RUNNER_TEMP" backup |
+          export GNUPGHOME="$RUNNER_TEMP/gnupg"; mkdir -p "$GNUPGHOME"
+          tar czf - -C "$PLAIN_DIR" schema.sql data.sql |
             gpg --batch --yes --pinentry-mode loopback --passphrase-fd 3 \
-                --symmetric --cipher-algo AES256 -o out/kydmasong-db.tar.gz.gpg 3<<<"$PASSPHRASE"
-          rm -rf "$RUNNER_TEMP/backup"
-          ls -l out
+                --symmetric --cipher-algo AES256 \
+                --s2k-mode 3 --s2k-digest-algo SHA512 --s2k-count 65011712 \
+                -o "$OUT_FILE" 3< <(printf '%s\n' "$PASSPHRASE")
+
+      - name: Verify the encrypted file
+        env:
+          PASSPHRASE: ${{ secrets.BACKUP_PASSPHRASE }}
+        run: |
+          export GNUPGHOME="$RUNNER_TEMP/gnupg"
+          # 1. Only one file will be uploaded, and it is OpenPGP passphrase-encrypted data.
+          [ "$(find out -type f | wc -l)" = 1 ]
+          packets=$(gpg --batch --list-packets --pinentry-mode loopback --passphrase-fd 3 \
+                      "$OUT_FILE" 3< <(printf '%s\n' "$PASSPHRASE") 2>/dev/null | grep -E '^:(symkey enc|aead encrypted|encrypted data)' || true)
+          echo "$packets" | grep -q '^:symkey enc packet' || { echo "::error::Output is not passphrase-encrypted."; exit 1; }
+          # 2. It does not contain readable SQL.
+          if grep -aq -e 'CREATE TABLE' -e 'COPY public' -e 'INSERT INTO' "$OUT_FILE"; then
+            echo "::error::Readable SQL found in the output file."; exit 1
+          fi
+          # 3. It decrypts with the passphrase and contains both dumps, identical to the originals.
+          mkdir -p "$RUNNER_TEMP/check"
+          gpg --batch --quiet --pinentry-mode loopback --passphrase-fd 3 --decrypt "$OUT_FILE" \
+            3< <(printf '%s\n' "$PASSPHRASE") | tar xzf - -C "$RUNNER_TEMP/check"
+          cmp "$PLAIN_DIR/schema.sql" "$RUNNER_TEMP/check/schema.sql"
+          cmp "$PLAIN_DIR/data.sql" "$RUNNER_TEMP/check/data.sql"
+          ls -l "$OUT_FILE"
+          sha256sum "$OUT_FILE"
+
+      - name: Delete the unencrypted files
+        if: always()
+        run: rm -rf "$PLAIN_DIR" "$RUNNER_TEMP/check" "$RUNNER_TEMP/gnupg"
+
       - uses: actions/upload-artifact@v4
         with:
           name: kydmasong-db-${{ github.run_id }}
           path: out/kydmasong-db.tar.gz.gpg
           retention-days: 90
+          compression-level: 0 # already compressed and encrypted
           if-no-files-found: error
