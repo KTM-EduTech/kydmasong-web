@@ -1,0 +1,148 @@
+#!/usr/bin/env python3
+"""Checks used by the weekly backup job (.github/workflows/backup.yml). Standard library only.
+
+  copy-counts DATA_SQL              Rows per table in a `supabase db dump --data-only --use-copy` file.
+  filter DATA_SQL SCHEMAS > OUT     Keep only the data of the given schemas (comma-separated), for the
+                                    restore test into an empty database.
+  completeness BEFORE AFTER DUMP    Every table counted in the live database must be in the dump with the
+                                    same number of rows (as counted just before or just after the dump).
+  restored DUMP RESTORED SCHEMAS    Every table of the given schemas must have the same number of rows in
+                                    the restored database as in the dump.
+
+Count files are "schema.table<TAB>rows" lines. The repository is public and so are workflow logs, so
+these checks print table names and OK/MISMATCH only, never row counts or data. Exit code 1 = check failed.
+"""
+import re
+import sys
+
+COPY_RE = re.compile(r'^COPY\s+"?([^"\s.]+)"?\."?([^"\s(]+)"?\s.*FROM\s+stdin;\s*$')
+SCHEMA_REF_RE = re.compile(r'"?([A-Za-z_][A-Za-z0-9_]*)"?\."?[A-Za-z_]')
+
+
+def read_counts(path):
+    counts = {}
+    with open(path, encoding="utf-8") as f:
+        for line in f:
+            line = line.rstrip("\n")
+            if not line:
+                continue
+            name, _, n = line.partition("\t")
+            if not n.isdigit():
+                raise SystemExit(f"Malformed count line in {path}")
+            counts[name] = int(n)
+    return counts
+
+
+def copy_blocks(path):
+    """Yield ('copy', table, header, rows) for COPY blocks and ('line', None, line, None) otherwise."""
+    with open(path, encoding="utf-8") as f:
+        lines = iter(f)
+        for line in lines:
+            m = COPY_RE.match(line.rstrip("\n"))
+            if not m:
+                yield "line", None, line, None
+                continue
+            table = f"{m.group(1)}.{m.group(2)}"
+            rows = []
+            for row in lines:
+                if row.rstrip("\n") == "\\.":
+                    break
+                rows.append(row)
+            else:
+                raise SystemExit(f"Unterminated COPY block for {table}")
+            yield "copy", table, line, rows
+
+
+def copy_counts(path):
+    counts = {}
+    for kind, table, _, rows in copy_blocks(path):
+        if kind == "copy":
+            counts[table] = counts.get(table, 0) + len(rows)
+    return counts
+
+
+def cmd_copy_counts(path):
+    for table, n in sorted(copy_counts(path).items()):
+        print(f"{table}\t{n}")
+
+
+def cmd_filter(path, schemas):
+    keep = set(schemas.split(","))
+    out = sys.stdout
+    for kind, table, text, rows in copy_blocks(path):
+        if kind == "copy":
+            if table.split(".", 1)[0] in keep:
+                out.write(text)
+                out.writelines(rows)
+                out.write("\\.\n")
+            continue
+        stripped = text.strip()
+        # Schemas the statement refers to, ignoring Postgres's own pg_catalog functions; for
+        # `SELECT pg_catalog.setval('"public"."activity_log_id_seq"', ...)` this gives {"public"}.
+        refs = {s for s in SCHEMA_REF_RE.findall(stripped) if s != "pg_catalog"}
+        # Settings and comments are always kept; any other statement only if it names a kept schema
+        # (for example setval() for a sequence in public, so new rows do not reuse existing ids).
+        if (not stripped or stripped.startswith("--") or re.match(r"(?i)^(SET|RESET)\b", stripped)
+                or "set_config(" in stripped or (refs and refs <= keep)):
+            out.write(text)
+
+
+def report(title, problems, checked):
+    if problems:
+        print(f"{title}: FAILED")
+        for p in problems:
+            print(f"  MISMATCH {p}")
+        return 1
+    print(f"{title}: OK ({checked} tables)")
+    return 0
+
+
+def cmd_completeness(before_path, after_path, dump_path):
+    before, after, dump = read_counts(before_path), read_counts(after_path), read_counts(dump_path)
+    problems = []
+    for table in sorted(set(before) | set(after)):
+        b, a = before.get(table), after.get(table)
+        d = dump.get(table)
+        if d is None:
+            if b or a:
+                problems.append(f"{table}: missing from the dump")
+        elif d not in (b, a):
+            problems.append(f"{table}: row count in the dump differs from the database")
+    return report("Completeness (dump vs live database)", problems, len(set(before) | set(after)))
+
+
+def cmd_restored(dump_path, restored_path, schemas):
+    keep = set(schemas.split(","))
+    dump = {t: n for t, n in read_counts(dump_path).items() if t.split(".", 1)[0] in keep}
+    restored = read_counts(restored_path)
+    problems = []
+    for table in sorted(set(dump) | set(restored)):
+        if table not in restored:
+            problems.append(f"{table}: missing after restore")
+        elif table not in dump:
+            if restored[table]:
+                problems.append(f"{table}: has rows after restore but none in the dump")
+        elif dump[table] != restored[table]:
+            problems.append(f"{table}: row count after restore differs from the dump")
+    return report("Restore test (restored database vs dump)", problems, len(set(dump) | set(restored)))
+
+
+def main(argv):
+    if len(argv) < 2:
+        raise SystemExit(__doc__)
+    cmd, args = argv[1], argv[2:]
+    if cmd == "copy-counts" and len(args) == 1:
+        cmd_copy_counts(*args)
+        return 0
+    if cmd == "filter" and len(args) == 2:
+        cmd_filter(*args)
+        return 0
+    if cmd == "completeness" and len(args) == 3:
+        return cmd_completeness(*args)
+    if cmd == "restored" and len(args) == 3:
+        return cmd_restored(*args)
+    raise SystemExit(__doc__)
+
+
+if __name__ == "__main__":
+    sys.exit(main(sys.argv))

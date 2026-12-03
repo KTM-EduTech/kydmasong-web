@@ -3,16 +3,24 @@
 # Requires two repository secrets (Settings > Secrets and variables > Actions):
 #   SUPABASE_DB_URL    Supabase > Connect > Session pooler connection string (URI),
 #                      with the database password filled in.
-#   BACKUP_PASSPHRASE  A long random passphrase (at least 24 characters). Keep a copy in
-#                      your password manager: without it the backups cannot be opened.
+#   BACKUP_PASSPHRASE  A long random passphrase (at least 24 characters). Keep a copy in your
+#                      password manager: without it the backups cannot be opened.
 #
-# This repository is public, and anyone signed in to GitHub can download workflow
-# artifacts from a public repository. So the dump is written outside the workspace,
-# encrypted (OpenPGP, AES-256, passphrase-based), checked, and only the encrypted file
-# is uploaded. The job stops before the upload if any check fails.
+# What one run does (any failure stops the run before the upload):
+#   1. Counts the rows of every table in the live database (read-only transaction).
+#   2. Dumps roles, schema and data with the pinned Supabase CLI, as Supabase's backup guide describes.
+#      The data includes the admin sign-in accounts (auth.users).
+#   3. Counts the rows again, and checks the dump contains every table with the same number of rows.
+#   4. Encrypts the three files (OpenPGP, AES-256), checks the result is encrypted and decrypts back
+#      to identical files.
+#   5. Restores the decrypted copy into a temporary empty database on the runner (Supabase's own local
+#      Postgres 17) and checks every table of the site's data has the same number of rows.
+#   6. Deletes every unencrypted file and uploads only the encrypted one.
 #
-# To open a backup (see docs/DEPLOYMENT.md, section 5):
-#   gpg --decrypt kydmasong-db.tar.gz.gpg | tar xz
+# This repository is public, and anyone signed in to GitHub can download artifacts and read logs.
+# That is why only the encrypted file is uploaded and the logs never show row counts or data.
+#
+# To open a backup:  gpg --decrypt kydmasong-db.tar.gz.gpg | tar xz   (see docs/DEPLOYMENT.md, section 5)
 name: Weekly database backup
 on:
   schedule:
@@ -29,14 +37,26 @@ defaults:
 jobs:
   backup:
     runs-on: ubuntu-latest
-    timeout-minutes: 15
+    timeout-minutes: 30
     env:
       OUT_FILE: out/kydmasong-db.tar.gz.gpg
+      SUPABASE_CLI_VERSION: "3.5.0" # pinned; change only after testing a new version
+      # The temporary restore database started by `supabase db start` (local to the runner only).
+      RESTORE_URL: postgresql://postgres:postgres@127.0.0.1:54322/postgres
+      PSQL_OPTS: -X -q -At -v ON_ERROR_STOP=1
     steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+
       # The runner temp folder is outside the workspace, so nothing in it can be uploaded by mistake.
-      # (The `runner` context is not available in job-level env, so the path is set here.)
-      - name: Set the private working folder
-        run: echo "PLAIN_DIR=$RUNNER_TEMP/backup-plain" >> "$GITHUB_ENV"
+      # (The `runner` context is not available in job-level env, so the paths are set here.)
+      - name: Set the private working folders
+        run: |
+          echo "PLAIN_DIR=$RUNNER_TEMP/backup-plain" >> "$GITHUB_ENV"
+          echo "CHECK_DIR=$RUNNER_TEMP/backup-check" >> "$GITHUB_ENV"
+          echo "COUNTS_DIR=$RUNNER_TEMP/backup-counts" >> "$GITHUB_ENV"
+          echo "RESTORE_PROJECT=$RUNNER_TEMP/restore-project" >> "$GITHUB_ENV"
 
       - name: Check secrets are set
         env:
@@ -53,21 +73,45 @@ jobs:
 
       - uses: supabase/setup-cli@v1
         with:
-          version: latest
+          version: ${{ env.SUPABASE_CLI_VERSION }}
 
-      - name: Dump schema and data
+      - name: Check the tool versions
+        run: |
+          [ "$(supabase --version)" = "$SUPABASE_CLI_VERSION" ] || { echo "::error::Unexpected Supabase CLI version."; exit 1; }
+          psql --version
+
+      - name: Count rows in the live database (before the dump, read-only)
+        env:
+          DB_URL: ${{ secrets.SUPABASE_DB_URL }}
+        run: |
+          umask 077
+          mkdir -p "$COUNTS_DIR"
+          psql "$DB_URL" $PSQL_OPTS -F $'\t' -v scope=full -f scripts/backup/count_rows.sql > "$COUNTS_DIR/before.tsv"
+          echo "Tables counted: $(wc -l < "$COUNTS_DIR/before.tsv")"
+
+      - name: Dump roles, schema and data
         env:
           DB_URL: ${{ secrets.SUPABASE_DB_URL }}
         run: |
           umask 077
           mkdir -p "$PLAIN_DIR"
+          supabase db dump --db-url "$DB_URL" --role-only -f "$PLAIN_DIR/roles.sql"
           supabase db dump --db-url "$DB_URL" -f "$PLAIN_DIR/schema.sql"
-          supabase db dump --db-url "$DB_URL" --data-only -f "$PLAIN_DIR/data.sql"
-          # Refuse to keep an empty or partial backup.
+          supabase db dump --db-url "$DB_URL" --data-only --use-copy \
+            -x storage.buckets_vectors -x storage.vector_indexes -f "$PLAIN_DIR/data.sql"
           test -s "$PLAIN_DIR/schema.sql"
-          grep -q 'CREATE TABLE.*site_settings' "$PLAIN_DIR/schema.sql"
-          grep -q 'site_settings' "$PLAIN_DIR/data.sql"
-          wc -c "$PLAIN_DIR"/*.sql
+          test -s "$PLAIN_DIR/data.sql"
+          test -f "$PLAIN_DIR/roles.sql"
+
+      - name: Count rows in the live database (after the dump, read-only)
+        env:
+          DB_URL: ${{ secrets.SUPABASE_DB_URL }}
+        run: psql "$DB_URL" $PSQL_OPTS -F $'\t' -v scope=full -f scripts/backup/count_rows.sql > "$COUNTS_DIR/after.tsv"
+
+      - name: Check the backup is complete
+        run: |
+          python3 scripts/backup/backup_check.py copy-counts "$PLAIN_DIR/data.sql" > "$COUNTS_DIR/dump.tsv"
+          python3 scripts/backup/backup_check.py completeness "$COUNTS_DIR/before.tsv" "$COUNTS_DIR/after.tsv" "$COUNTS_DIR/dump.tsv"
 
       - name: Encrypt
         env:
@@ -76,7 +120,7 @@ jobs:
           umask 077
           mkdir -p out
           export GNUPGHOME="$RUNNER_TEMP/gnupg"; mkdir -p "$GNUPGHOME"
-          tar czf - -C "$PLAIN_DIR" schema.sql data.sql |
+          tar czf - -C "$PLAIN_DIR" roles.sql schema.sql data.sql |
             gpg --batch --yes --pinentry-mode loopback --passphrase-fd 3 \
                 --symmetric --cipher-algo AES256 \
                 --s2k-mode 3 --s2k-digest-algo SHA512 --s2k-count 65011712 \
@@ -93,21 +137,52 @@ jobs:
                       "$OUT_FILE" 3< <(printf '%s\n' "$PASSPHRASE") 2>/dev/null | grep -E '^:(symkey enc|aead encrypted|encrypted data)' || true)
           echo "$packets" | grep -q '^:symkey enc packet' || { echo "::error::Output is not passphrase-encrypted."; exit 1; }
           # 2. It does not contain readable SQL.
-          if grep -aq -e 'CREATE TABLE' -e 'COPY public' -e 'INSERT INTO' "$OUT_FILE"; then
+          if grep -aq -e 'CREATE TABLE' -e 'COPY ' -e 'INSERT INTO' "$OUT_FILE"; then
             echo "::error::Readable SQL found in the output file."; exit 1
           fi
-          # 3. It decrypts with the passphrase and contains both dumps, identical to the originals.
-          mkdir -p "$RUNNER_TEMP/check"
+          # 3. It decrypts with the passphrase into files identical to the dump.
+          umask 077
+          mkdir -p "$CHECK_DIR"
           gpg --batch --quiet --pinentry-mode loopback --passphrase-fd 3 --decrypt "$OUT_FILE" \
-            3< <(printf '%s\n' "$PASSPHRASE") | tar xzf - -C "$RUNNER_TEMP/check"
-          cmp "$PLAIN_DIR/schema.sql" "$RUNNER_TEMP/check/schema.sql"
-          cmp "$PLAIN_DIR/data.sql" "$RUNNER_TEMP/check/data.sql"
+            3< <(printf '%s\n' "$PASSPHRASE") | tar xzf - -C "$CHECK_DIR"
+          for f in roles.sql schema.sql data.sql; do cmp "$PLAIN_DIR/$f" "$CHECK_DIR/$f"; done
           ls -l "$OUT_FILE"
           sha256sum "$OUT_FILE"
 
+      - name: Start a temporary empty database (runner only)
+        run: |
+          mkdir -p "$RESTORE_PROJECT"
+          supabase init --workdir "$RESTORE_PROJECT"
+          supabase db start --workdir "$RESTORE_PROJECT"
+
+      - name: Restore test (from the decrypted copy)
+        run: |
+          # Supabase's own restore order: roles, schema, then data with triggers disabled.
+          # Only the site's own data (public, private) is loaded: auth and storage are managed by
+          # Supabase and differ between versions; they are covered by the completeness check above.
+          python3 scripts/backup/backup_check.py filter "$CHECK_DIR/data.sql" public,private > "$CHECK_DIR/data-app.sql"
+          psql "$RESTORE_URL" $PSQL_OPTS --single-transaction \
+            -f "$CHECK_DIR/roles.sql" \
+            -f "$CHECK_DIR/schema.sql" \
+            -c 'SET session_replication_role = replica' \
+            -f "$CHECK_DIR/data-app.sql" > /dev/null
+          psql "$RESTORE_URL" $PSQL_OPTS -F $'\t' -v scope=app -f scripts/backup/count_rows.sql > "$COUNTS_DIR/restored.tsv"
+          python3 scripts/backup/backup_check.py restored "$COUNTS_DIR/dump.tsv" "$COUNTS_DIR/restored.tsv" public,private
+          # Id counters must be restored too, or new rows after a restore would clash with old ones.
+          behind=$(psql "$RESTORE_URL" $PSQL_OPTS -f scripts/backup/check_sequences.sql)
+          if [ -n "$behind" ]; then echo "::error::Id counters not restored:"; echo "$behind"; exit 1; fi
+          echo "Id counters: OK"
+
+      - name: Stop the temporary database
+        if: always()
+        run: |
+          if [ -d "$RESTORE_PROJECT/supabase" ]; then
+            supabase stop --no-backup --workdir "$RESTORE_PROJECT" || true
+          fi
+
       - name: Delete the unencrypted files
         if: always()
-        run: rm -rf "$PLAIN_DIR" "$RUNNER_TEMP/check" "$RUNNER_TEMP/gnupg"
+        run: rm -rf "$PLAIN_DIR" "$CHECK_DIR" "$COUNTS_DIR" "$RUNNER_TEMP/gnupg"
 
       - uses: actions/upload-artifact@v4
         with:

@@ -78,18 +78,48 @@ Add repository secrets in GitHub → *Settings → Secrets and variables → Act
   `BACKUP_PASSPHRASE` = a long random passphrase (at least 24 characters; keep a copy in your password
   manager) → enable `.github/workflows/backup.yml` (weekly dump kept 90 days under *Actions → artifacts*).
 
-The repository is public, and anyone signed in to GitHub can download artifacts from a public repository, so
-the backup is encrypted before it is uploaded. The job writes the dump outside the workspace, encrypts it
-(OpenPGP, AES-256), checks that the file is encrypted, contains no readable SQL and decrypts back to the
-original, deletes the unencrypted copy, and only then uploads `kydmasong-db.tar.gz.gpg`. If any step fails,
-nothing is uploaded. To open a backup (GnuPG is built into Linux; on macOS install GPG Suite, on Windows
-Gpg4win):
+**What a backup contains:** `roles.sql`, `schema.sql` and `data.sql`, made with the Supabase CLI (pinned
+version, see `SUPABASE_CLI_VERSION` in the workflow) as Supabase's backup guide describes. The data includes
+all site content, enquiries, the activity log and the **admin sign-in accounts** (`auth.users`, password hashes
+and two-factor settings), plus the Storage file *records*. It does **not** contain the uploaded files themselves
+(keep copies of the images in the Media library) or project settings such as API keys and Auth settings.
+
+**How each run is checked (any failure stops the run and nothing is uploaded):**
+
+1. Row counts of every table are taken from the live database before and after the dump, in a read-only
+   transaction (`scripts/backup/count_rows.sql`).
+2. *Completeness:* every table must be in the dump with the same number of rows
+   (`scripts/backup/backup_check.py`). A row written during the backup is allowed for.
+3. *Encryption:* the archive is encrypted (OpenPGP, AES-256), checked to be encrypted with no readable SQL, and
+   decrypted again into files identical to the dump.
+4. *Restore test:* the decrypted copy is restored into a temporary empty Supabase database on GitHub's runner
+   (roles, schema, then the site's own data in `public` and `private`). Every table must have the same number
+   of rows as the dump, and every id counter must be restored (`scripts/backup/check_sequences.sql`). The
+   temporary database is deleted afterwards. Auth and Storage data are covered by step 2 only: those tables
+   are managed by Supabase and differ between versions.
+5. All unencrypted files are deleted; only `kydmasong-db.tar.gz.gpg` is uploaded.
+
+The repository is public: anyone signed in to GitHub can download artifacts and read workflow logs. That is
+why only the encrypted file is uploaded and the logs show table names and OK/MISMATCH, never row counts or
+data. The checks are tested by `python3 scripts/backup/backup_check_test.py`.
+
+**To open a backup** (GnuPG is built into Linux; on macOS install GPG Suite, on Windows Gpg4win):
 
 ```bash
-gpg --decrypt kydmasong-db.tar.gz.gpg | tar xz   # asks for BACKUP_PASSPHRASE; gives schema.sql and data.sql
+gpg --decrypt kydmasong-db.tar.gz.gpg | tar xz   # asks for BACKUP_PASSPHRASE; gives roles.sql, schema.sql, data.sql
 ```
 
-Restore into a new, empty Supabase project only, never over the live database.
+**To restore** (into a new, empty Supabase project only, never over the live database), following Supabase's
+guide: apply the files in this order with the new project's connection string:
+
+```bash
+psql --single-transaction --variable ON_ERROR_STOP=1 \
+  --file roles.sql --file schema.sql \
+  --command 'SET session_replication_role = replica' \
+  --file data.sql --dbname "<new project's connection string>"
+```
+
+Then re-upload the Storage files and set the project's Auth settings and Netlify variables.
 
 ## 6. Database changes
 
