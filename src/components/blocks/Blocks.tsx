@@ -4,6 +4,8 @@ import type { Section } from "@/lib/types";
 import { mediaUrl, type MediaMap } from "@/lib/media";
 import { plainToHtml, renderRichText } from "@/lib/richtext/render";
 import { toEmbedUrl } from "@/lib/sections";
+import { resolveEmbed } from "@/lib/embeds";
+import { EmbedView } from "./EmbedFrame";
 import { getExperiences, getProjects, getServices, getSettings, getSkills } from "@/lib/data";
 import { Reveal } from "@/components/site/Reveal";
 import { MediaImage } from "./MediaImage";
@@ -706,6 +708,26 @@ async function Location({ d }: { d: D }) {
   );
 }
 
+/* ---------------------------------------------------------------- Website embed / Embed code */
+async function WebsiteEmbedBlock({ d, type }: { d: D; type: "website_embed" | "embed_code" }) {
+  const s = await getSettings();
+  const embed = resolveEmbed(type, d, s.embed_domains);
+  if (embed.kind === "empty") return null;
+  const width = embed.kind === "frame" ? embed.layout.width : "wide";
+  return (
+    <section className="py-16 md:py-24">
+      <div className={width === "full" ? "" : "container-site"}>
+        <div className={width === "full" ? "container-site" : ""}>
+          <SectionHead d={d} />
+        </div>
+        <div className={width === "reading" ? "mx-auto max-w-3xl" : width === "full" ? "px-0" : ""}>
+          <EmbedView embed={embed} />
+        </div>
+      </div>
+    </section>
+  );
+}
+
 /* ---------------------------------------------------------------- Embed */
 function Embed({ d }: { d: D }) {
   const src = toEmbedUrl(str(d, "url"));
@@ -821,6 +843,8 @@ export function SectionRenderer({ sections, media }: { sections: Section[]; medi
           case "contact_form": return <ContactBlock key={s.id} d={d} />;
           case "location": return <Location key={s.id} d={d} />;
           case "embed": return <Embed key={s.id} d={d} />;
+          case "website_embed": return <WebsiteEmbedBlock key={s.id} d={d} type="website_embed" />;
+          case "embed_code": return <WebsiteEmbedBlock key={s.id} d={d} type="embed_code" />;
           case "link_groups": return <LinkGroups key={s.id} d={d} />;
           case "image": return <ImageBlock key={s.id} d={d} media={media} />;
           default: return null;

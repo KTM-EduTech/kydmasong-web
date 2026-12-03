@@ -16,7 +16,11 @@ const csp = [
   "img-src 'self' data: blob: https:",
   "font-src 'self' data:",
   `connect-src 'self' https://${supabaseHost} wss://${supabaseHost}`,
-  "frame-src https://www.google.com https://www.youtube-nocookie.com https://www.youtube.com https://read.bookcreator.com",
+  // Frames: any https site at the browser level. Which sites are actually framed is decided by the approved list
+  // in Settings → Embedded websites, enforced by the app when rendering (src/lib/embeds.ts), because a static
+  // header cannot follow a list that administrators edit. http:, data:, blob: and javascript: frames stay blocked.
+  // See docs/DEPLOYMENT.md, "Embedded websites".
+  "frame-src https:",
   "frame-ancestors 'self'",
   "base-uri 'self'",
   "form-action 'self'",

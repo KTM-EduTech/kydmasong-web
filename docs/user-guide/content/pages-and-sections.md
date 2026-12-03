@@ -43,11 +43,13 @@ Rules that always apply:
 | Call to action | Bold panel with one button | |
 | Contact form | The enquiry form | Submissions appear under **Enquiries** |
 | Location and availability | Locations, availability, email and map | Content comes from **Settings → Contact & location** |
-| Embed | Content from an approved provider | Book Creator, YouTube and Google Maps only |
+| Embed | A YouTube, Book Creator or Google Maps link | The original embed section, unchanged |
+| Website embed | Another website, from its address | Approved websites only. See [Embed a website](#embed-a-website) |
+| Embed code | An `<iframe>` embed code from another website | Only the iframe is used; scripts are removed |
 | Link groups | Grouped lists of links, such as resources and tools | |
 | Image | A single image with an optional caption | |
 
-In **Add a section**, *Impact counters* and *Testimonials* are marked with a flag as a reminder that their
+In **Add a section**, sections are grouped into **Page sections** and **Embeds**. *Impact counters* and *Testimonials* are marked with a flag as a reminder that their
 content must be verified before they are shown.
 
 ### Settings every section has
@@ -87,4 +89,5 @@ scan the page and help screen readers and search engines understand it.
 - There is no version history or undo after saving. Copy important text somewhere safe before large edits, or
   try changes on a duplicated page.
 - Two people editing the same page at the same time can overwrite each other's changes. The last save wins.
-- Embeds are limited to Book Creator, YouTube and Google Maps for security.
+- Website embed and Embed code only show websites approved under **Settings → Embedded websites**, and some
+  websites refuse to be shown inside others. Visitors then get an "Open in a new tab" card.
