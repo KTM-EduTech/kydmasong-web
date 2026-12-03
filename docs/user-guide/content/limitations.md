@@ -18,7 +18,8 @@ are expected.
 | Administrator accounts cannot be created in the content manager | The owner creates them in Supabase |
 | Password reset by email is not offered on the sign-in page | Use the backup administrator account to regain access |
 | The connection-based contact-form limit is per server instance | The per-email limit in the database still applies |
-| Embeds are limited to Book Creator, YouTube and Google Maps | Link to other services instead |
+| Some websites (often including Google Sites) refuse to be shown inside other websites | Visitors get an "Open in a new tab" card; use the website's own embed code where it offers one |
+| The embedding check reflects the website's rules on the day you check | Select **Check embedding** again if an embed goes blank |
 
 ## Planned, not yet available
 

@@ -145,3 +145,56 @@ Server log lines (Netlify → Logs → Functions) never contain the token, the s
 - Resend failures: the HTTP status only.
 
 Missing or empty tokens, outdated forms, field errors and rate limits are not logged: they involve no external check, and logging them would only record visitor details.
+
+## 11. Embedded websites (Website embed and Embed code sections)
+
+**What editors can do.** Two section types show content from other websites: *Website embed* (paste an address)
+and *Embed code* (paste an `<iframe>` snippet). The older *Embed* section (YouTube, Book Creator, Google Maps)
+is unchanged.
+
+**Approved list.** Only hosts listed in *Settings → Embedded websites* are ever shown in a frame. Entries are exact
+host names (`sites.google.com`); wildcards, IP addresses, local names and custom ports are refused. Removing a host
+immediately turns its embeds into an "Open in a new tab" card. The list is stored with the other site settings
+(`site_settings.data.embed_domains`); until settings are saved once, the recommended defaults in
+`src/lib/embeds.ts` apply.
+
+**Security-rule change (reviewed in PR, December 2026).** The site's Content-Security-Policy `frame-src` changed
+from a fixed list of four hosts to `https:`. A static header cannot follow a list that administrators edit, so the
+approved list is enforced by the application instead: every frame's address is re-validated against the list
+when the page is rendered (`resolveEmbed` in `src/lib/embeds.ts`). Frames from `http:`, `data:`, `blob:` and
+`javascript:` remain blocked by the browser. Nothing else in the policy changed; `frame-ancestors 'self'` and
+`X-Frame-Options: SAMEORIGIN` still stop other sites from framing kydmasong.net.
+
+**Frame restrictions.**
+- `sandbox` on every frame. *Standard*: `allow-scripts allow-same-origin allow-forms allow-popups
+  allow-popups-to-escape-sandbox allow-presentation`. *Strict*: `allow-scripts allow-same-origin`. Never granted:
+  top-level navigation (an embed cannot replace the page), modals, downloads. Because approved embeds are always
+  on another site, `allow-same-origin` only lets them keep *their own* origin; they cannot read this site's
+  cookies, storage or pages.
+- `allow`: only fullscreen, autoplay, clipboard-write, encrypted-media, picture-in-picture, accelerometer, gyroscope
+  and web-share pass through. Camera, microphone, location, payment, USB and similar are dropped (and the site's
+  Permissions-Policy already disables camera, microphone and geolocation).
+- `referrerpolicy="strict-origin-when-cross-origin"`, `loading="lazy"`.
+- Embed code is never inserted as HTML. The snippet is read in the editor; only the iframe's address, title,
+  width/height and filtered `allow` are stored and rendered. Scripts and other markup are discarded.
+
+**The "Check embedding" request** (`src/lib/embed-check.ts`, admin only) protects against SSRF:
+- https on port 443 only, no credentials, host must be on the approved list;
+- every DNS answer must be a public address (private, loopback, link-local incl. 169.254.169.254, CGNAT,
+  multicast, reserved and documentation ranges refused, IPv4 and IPv6, including IPv4-mapped and NAT64 forms);
+- the check runs inside the connection's own DNS lookup, so the socket only connects to the verified address
+  (no DNS-rebinding gap);
+- redirects are followed manually, at most 5, each re-validated; a redirect to an unapproved host or to
+  `http:` is reported, not followed; a Google sign-in redirect is reported as "needs a sign-in";
+- headers only (the body is never read), 6-second limit, no cookies sent.
+It reads `X-Frame-Options` and enforced `Content-Security-Policy: frame-ancestors` (which takes precedence, as in
+browsers) for `www.kydmasong.net`. Tests: `npm run test:embed`.
+
+**Honest limits.** Browsers do not tell a page when a framed site refuses to load, so the public page relies on the
+stored check result: *blocked* and *needs a sign-in* show an "Open in a new tab" card; *could not check* shows the
+frame plus the link. A website can change its rules after the check; re-check if an embed goes blank. A site that
+allows only specific partner domains may show as blocked even if it would allow a Deploy Preview, or the reverse.
+
+**Testing on a Deploy Preview.** Previews use the production database. Test embeds on a new **draft** page and delete
+it afterwards. Saving Settings on a preview writes the live settings. The current live code ignores the approved list,
+and saving Settings on the live admin before this branch is released drops it again (the defaults then apply).

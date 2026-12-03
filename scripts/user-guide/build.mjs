@@ -79,6 +79,9 @@ for (const part of parts) {
     const { meta, body } = frontmatter(fs.readFileSync(file, "utf8"));
     if (!meta.title) throw new Error(`${id}.md has no title`);
     const raw = run("pandoc", ["-f", "markdown", "-t", "html5", "--wrap=none", "--no-highlight"], { input: body });
+    // Raw HTML in the Markdown is passed through by Pandoc; refuse active elements (write them in `backticks`).
+    const active = raw.match(/<(script|iframe|object|embed|style|form|input(?![^>]*type="checkbox"))\b/i);
+    if (active) throw new Error(`${id}.md contains a raw <${active[1]}> tag. Put it in backticks so it is shown as text.`);
     chapters[id] = { id, part: part.id, partTitle: part.title, title: meta.title, summary: meta.summary ?? "", time: meta.time ?? "", raw };
     order.push(id);
   }
