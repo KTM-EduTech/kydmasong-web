@@ -89,8 +89,10 @@ Never restore over the live project. You need: the encrypted backup, the passphr
 
 ### 4.1 Prepare
 
-1. Download the artifact from GitHub (Actions → Weekly database backup → run → Artifacts).
-2. Decrypt: `gpg --decrypt kydmasong-db.tar.gz.gpg | tar xz -C restore/` (asks for the passphrase).
+1. Download the artifact from GitHub (Actions → Weekly database backup → run → Artifacts). GitHub
+   delivers it as a `.zip`; unzip it to get `kydmasong-db.tar.gz.gpg`.
+2. Decrypt into a new folder (asks for the passphrase):
+   `mkdir restore && gpg --decrypt kydmasong-db.tar.gz.gpg | tar xz -C restore/`
 3. Check the files: `python3 scripts/backup/storage_backup.py verify restore/storage`.
 4. Create a new Supabase project (same region, Postgres 17). In the new project:
    *Authentication → Sign In / Providers*: turn **off** "Allow new users to sign up" before restoring.
@@ -169,21 +171,33 @@ uploading an image, the contact form.
 
 ### 4.6 If an Auth table does not restore (version differences)
 
-If step 4.2 fails on an `auth.*` table, restore without Auth data and recreate the admins:
+If step 4.2 fails on an `auth.*` table, restore without the accounts and recreate the admins. **This
+fallback has not been tested**; follow it carefully and check each step.
 
-1. Remove the `COPY "auth".…` blocks from `data.sql` (one per table) and run 4.2 again.
-2. Create each admin under *Authentication → Users → Add user* (new password), then in the SQL editor:
+1. In `restore/data.sql`, delete every `COPY "auth".…` block **and** the `COPY "public"."profiles"`
+   block (each block runs from its `COPY` line to the line `\.`). Profiles belong to accounts: without
+   this, old profile rows, including their admin role, would remain attached to no account. Then run
+   4.2 again.
+2. The restore does not check links between tables, so clear the links to accounts that no longer
+   exist (what `on delete set null` would have done). In the SQL editor:
+   ```sql
+   update public.pages set updated_by = null
+     where updated_by is not null and updated_by not in (select id from auth.users);
+   update public.activity_log set actor_id = null
+     where actor_id is not null and actor_id not in (select id from auth.users);
+   ```
+   Pages and activity records stay; they no longer show who last changed them.
+3. Create each admin under *Authentication → Users → Add user* (new password). The sign-up trigger
+   creates their profile. Then, in the SQL editor:
    `update public.profiles set role = 'admin' where email = '<admin email>';`
-3. Enrol two-factor again under /admin/account.
-Content still references the old user ids (for example `activity_log.actor_id`); those links show as
-"unknown user" but nothing breaks (`on delete set null`).
+4. Enrol two-factor again under /admin/account.
 
 ## 5. Security of backups
 
 * Encrypted before upload; the passphrase exists only as a GitHub secret and in Kyd's password manager.
-* The repository is **public**: anyone signed in to GitHub can download artifacts and read workflow
-  logs. Artifacts are useless without the passphrase; logs show table names, file counts and
-  OK/MISMATCH only. Making the repository private is a further option (Kyd's decision).
+* While the repository is **public**, anyone can read the workflow logs and anyone signed in to
+  GitHub can download the artifacts. Artifacts are useless without the passphrase; logs show table
+  names, file counts and OK/MISMATCH only. Repository visibility is Kyd's decision.
 * The database URL reaches `psql` through environment variables only (`pg_env.py`). The Supabase CLI
   3.5.0 accepts a database URL only on its command line; on GitHub's single-use runner this is not
   visible to anyone else, and GitHub masks the secret in logs.

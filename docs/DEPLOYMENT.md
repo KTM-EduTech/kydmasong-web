@@ -7,7 +7,7 @@
 | Supabase project `kydmasong-web` (Singapore, free plan) | Created |
 | Database schema, RLS policies, `media` storage bucket | Applied (`supabase/migrations/0001`–`0004`) |
 | Migrated content | Seeded (`supabase/seed/seed.sql`) |
-| GitHub repository `KTM-EduTech/kydmasong-web` (**public**; Actions artifacts and logs are visible to any signed-in GitHub user) | Code pushed to `main` |
+| GitHub repository `KTM-EduTech/kydmasong-web`: created **private** (22 Nov 2026); found to be **public** on 4 Dec 2026, which was not the original intention. Visibility is Kyd's decision. While public, Actions logs are visible to anyone and artifacts to any signed-in GitHub user | Code pushed to `main` |
 | Netlify project `kydmasong-web` (team ktm-edutech, free) | Created; env vars set (`NEXT_PUBLIC_SUPABASE_URL`, `NEXT_PUBLIC_SUPABASE_ANON_KEY`, `NEXT_PUBLIC_SITE_URL=https://kydmasong-web.netlify.app`, `NEXT_PUBLIC_NOINDEX=1`). GitHub repository still to be linked in the Netlify UI |
 
 ## 2. Create your administrator account (one time)
