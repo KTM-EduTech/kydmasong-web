@@ -7,7 +7,7 @@
 | Supabase project `kydmasong-web` (Singapore, free plan) | Created |
 | Database schema, RLS policies, `media` storage bucket | Applied (`supabase/migrations/0001`–`0004`) |
 | Migrated content | Seeded (`supabase/seed/seed.sql`) |
-| GitHub repository `KTM-EduTech/kydmasong-web` (private) | Code pushed to `main` |
+| GitHub repository `KTM-EduTech/kydmasong-web`: created **private** (22 Nov 2026); found to be **public** on 4 Dec 2026, which was not the original intention. Visibility is Kyd's decision. While public, Actions logs are visible to anyone and artifacts to any signed-in GitHub user | Code pushed to `main` |
 | Netlify project `kydmasong-web` (team ktm-edutech, free) | Created; env vars set (`NEXT_PUBLIC_SUPABASE_URL`, `NEXT_PUBLIC_SUPABASE_ANON_KEY`, `NEXT_PUBLIC_SITE_URL=https://kydmasong-web.netlify.app`, `NEXT_PUBLIC_NOINDEX=1`). GitHub repository still to be linked in the Netlify UI |
 
 ## 2. Create your administrator account (one time)
@@ -74,8 +74,15 @@ Add repository secrets in GitHub → *Settings → Secrets and variables → Act
 
 - `SITE_URL` = `https://www.kydmasong.net` and `CRON_SECRET` (same value as the website) → enables
   `.github/workflows/keepalive.yml` (daily ping so the free Supabase project is never paused).
-- `SUPABASE_DB_URL` = Supabase → *Connect → Session pooler* URI with your database password → enables
-  `.github/workflows/backup.yml` (weekly dump kept 90 days under *Actions → artifacts*).
+- `SUPABASE_DB_URL` = Supabase → *Connect → Session pooler* URI with your database password, and
+  `BACKUP_PASSPHRASE` = a long random passphrase (at least 24 characters; keep a copy in your password
+  manager) → used by `.github/workflows/backup.yml` (weekly encrypted backup, kept 90 days under
+  *Actions → artifacts*). The workflow is **disabled** until Kyd approves the first live run.
+
+What a backup contains and does not contain, how every run is verified (including a full restore test
+into a disposable Supabase), and the step-by-step recovery procedure are in
+**[docs/DISASTER-RECOVERY.md](DISASTER-RECOVERY.md)**. The same pipeline is tested with synthetic data on
+every pull request that changes it (`.github/workflows/backup-recovery-test.yml`).
 
 ## 6. Database changes
 
