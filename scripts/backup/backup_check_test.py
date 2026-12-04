@@ -184,6 +184,85 @@ class Fingerprint(unittest.TestCase):
         self.assertEqual(self.run_check(self.SRC, self.SRC + "policy\tpublic.pages.extra\tm9\n")[0], 1)
 
 
+class AccountColumnHashes(unittest.TestCase):
+    """hash_rows.sql emits one hash per column of the account tables ("auth.users.encrypted_password")."""
+    SRC = "public.pages\th1\nauth.users.encrypted_password\tp1\nauth.mfa_factors.secret\ts1\n"
+
+    def run_check(self, restored):
+        return quiet(bc.cmd_hashes, write(self.SRC), write(self.SRC), write(restored))
+
+    def test_identical_columns_pass_and_count_is_reported(self):
+        code, out = self.run_check(self.SRC)
+        self.assertEqual(code, 0)
+        self.assertIn("1 tables, 2 account columns", out)
+
+    def test_changed_password_hash_names_the_column_only(self):
+        code, out = self.run_check(self.SRC.replace("p1", "p2"))
+        self.assertEqual(code, 1)
+        self.assertIn("MISMATCH auth.users.encrypted_password", out)
+        self.assertNotIn("p1", out)
+        self.assertNotIn("p2", out)
+
+    def test_column_missing_after_restore_fails(self):
+        code, out = self.run_check("public.pages\th1\nauth.users.encrypted_password\tp1\n")
+        self.assertEqual(code, 1)
+        self.assertIn("auth.mfa_factors.secret: missing after restore", out)
+
+    def test_extra_column_of_a_newer_auth_version_is_ignored(self):
+        code, _ = self.run_check(self.SRC + "auth.users.some_new_column\tx\n")
+        self.assertEqual(code, 0)
+
+
+class BucketSettings(unittest.TestCase):
+    def setUp(self):
+        import storage_backup
+        self.sb = storage_backup
+        self.backed_up = {"id": "media", "public": True, "file_size_limit": 5242880,
+                          "allowed_mime_types": ["image/png", "image/jpeg"]}
+
+    def test_same_settings_in_another_order_or_form_match(self):
+        target = {"id": "media", "public": True, "file_size_limit": "5242880",
+                  "allowed_mime_types": ["image/jpeg", "image/png"]}
+        self.assertEqual(self.sb.bucket_differences(self.backed_up, target), [])
+
+    def test_no_limit_written_either_way_matches(self):
+        a = {"public": False, "file_size_limit": None, "allowed_mime_types": None}
+        b = {"public": False, "file_size_limit": 0, "allowed_mime_types": []}
+        self.assertEqual(self.sb.bucket_differences(a, b), [])
+
+    def test_each_difference_is_named(self):
+        target = {"id": "media", "public": False, "file_size_limit": 1, "allowed_mime_types": ["text/html"]}
+        self.assertEqual(self.sb.bucket_differences(self.backed_up, target),
+                         ["public", "file_size_limit", "allowed_mime_types"])
+
+    def test_limit_removed_on_the_target_is_a_difference(self):
+        target = dict(self.backed_up, file_size_limit=None, allowed_mime_types=None)
+        self.assertEqual(self.sb.bucket_differences(self.backed_up, target), ["file_size_limit", "allowed_mime_types"])
+
+
+class SessionTableLists(unittest.TestCase):
+    """The tables that are not backed up (backup.sh), not counted (count_rows.sql), emptied on
+    restore (invalidate_sessions.sql) and checked empty (smoke_test.py) must be the same list."""
+    def test_lists_agree(self):
+        import re
+        here = os.path.dirname(os.path.abspath(__file__))
+        read = lambda n: open(os.path.join(here, n), encoding="utf-8").read()
+        sh = set(re.findall(r"auth\.(\w+)", re.search(r"SESSION_TABLES=\(([^)]*)\)", read("backup.sh")).group(1)))
+        count = re.search(r"c\.relname in \(([^)]*)\)\s*then 'sign-in session", read("count_rows.sql")).group(1)
+        inv = re.search(r"array\[([^\]]*)\]", read("invalidate_sessions.sql")).group(1)
+        import smoke_test
+        self.assertEqual(len(sh), 9)
+        self.assertEqual(sh, set(re.findall(r"'(\w+)'", count)))
+        self.assertEqual(sh, set(re.findall(r"'(\w+)'", inv)))
+        self.assertEqual(sh, set(smoke_test.SESSION_TABLES))
+        # the single-use token columns cleared on restore, left out of the hashes, and checked empty
+        cols = set(smoke_test.TOKEN_COLUMNS)
+        self.assertEqual(len(cols), 6)
+        hashed = re.search(r"a\.attname in \(([^)]*)\)", read("hash_rows.sql")).group(1)
+        self.assertEqual(cols, set(re.findall(r"'(\w+)'", hashed)))
+        self.assertEqual(cols, set(re.findall(r"^    (\w+) = case", read("invalidate_sessions.sql"), re.M)))
+
+
 class CommandLine(unittest.TestCase):
     def test_exit_code_is_1_on_failure(self):
         script = os.path.join(os.path.dirname(__file__), "backup_check.py")

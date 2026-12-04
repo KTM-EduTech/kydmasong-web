@@ -12,6 +12,10 @@
 --   * minus the tables auth.schema_migrations, storage.migrations, supabase_functions.migrations
 --   * minus the tables this project excludes with -x (Supabase's guide): storage.buckets_vectors,
 --     storage.vector_indexes
+--   * minus sign-in sessions and single-use tokens, which this project deliberately does not back up
+--     (same list as SESSION_TABLES in backup.sh; see invalidate_sessions.sql): auth.sessions,
+--     auth.refresh_tokens, auth.mfa_amr_claims, auth.mfa_challenges, auth.one_time_tokens,
+--     auth.flow_state, auth.saml_relay_states, auth.oauth_authorizations, auth.oauth_client_states
 --   * minus tables that belong to an extension (pg_dump never dumps their data unless the
 --     extension marks them as configuration tables)
 -- If the CLI version changes, re-check its script and update this list (docs/DISASTER-RECOVERY.md).
@@ -30,6 +34,10 @@ with tables as (
         then 'migration table excluded by the Supabase CLI'
       when (n.nspname, c.relname) in (('storage', 'buckets_vectors'), ('storage', 'vector_indexes'))
         then 'excluded by this backup (-x, as in Supabase''s guide)'
+      when n.nspname = 'auth' and c.relname in ('sessions', 'refresh_tokens', 'mfa_amr_claims', 'mfa_challenges',
+                                                'one_time_tokens', 'flow_state', 'saml_relay_states',
+                                                'oauth_authorizations', 'oauth_client_states')
+        then 'sign-in session or single-use token: not backed up by design'
       when exists (select 1 from pg_depend d
                    where d.classid = 'pg_class'::regclass and d.objid = c.oid and d.deptype = 'e')
        and not exists (select 1 from pg_extension e where c.oid = any (e.extconfig))

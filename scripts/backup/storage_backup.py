@@ -10,8 +10,11 @@ database records). Standard library only.
       Fails unless every object downloads, its size matches the database record and, where Storage
       recorded a plain MD5 ETag, the MD5 matches too.
   verify DIR            Re-check every file in DIR against DIR/manifest.json (SHA-256 and size).
-  restore DIR           Create missing buckets with the same settings, upload every object (upsert),
-                        then download each one again and compare its SHA-256 with the manifest.
+  restore DIR           Create missing buckets with the same settings; then check that EVERY bucket
+                        (existing or created) has the backed-up public/private status, file-size
+                        limit and allowed file types, and stop before uploading if any differs.
+                        Upload every object (upsert), download each one again and compare its
+                        SHA-256 with the manifest.
                         Needs SUPABASE_URL and SUPABASE_SERVICE_KEY of the TARGET project.
   check-public DIR      Anonymous download of every object in public buckets; SHA-256 must match.
 
@@ -156,14 +159,34 @@ def cmd_verify(d):
     return 1 if bad else 0
 
 
+def bucket_settings(b):
+    """The settings that decide who can read a bucket and what it accepts, in a comparable form.
+    No limit is stored as NULL or 0 (file size) and NULL or [] (file types); Storage treats both alike."""
+    mimes = b.get("allowed_mime_types") or None
+    return {"public": bool(b.get("public")),
+            "file_size_limit": int(b["file_size_limit"]) if b.get("file_size_limit") else None,
+            "allowed_mime_types": sorted(mimes) if mimes else None}
+
+
+def bucket_differences(expected, actual):
+    """Names of the settings that differ (never their values)."""
+    e, a = bucket_settings(expected), bucket_settings(actual)
+    return [k for k in ("public", "file_size_limit", "allowed_mime_types") if e[k] != a[k]]
+
+
+def list_buckets(base, h):
+    status, body = request(f"{base}/storage/v1/bucket", headers=h)
+    if status != 200:
+        raise SystemExit(f"storage_backup: cannot list buckets on the target (HTTP {status})")
+    return {b["id"]: b for b in json.loads(body)}
+
+
 def cmd_restore(d):
     base, service = env("SUPABASE_URL"), env("SUPABASE_SERVICE_KEY")
     m = load_manifest(d)
     h = auth_headers(service)
-    status, body = request(f"{base}/storage/v1/bucket", headers=h)
-    if status != 200:
-        raise SystemExit(f"storage_backup: cannot list buckets on the target (HTTP {status})")
-    existing = {b["id"] for b in json.loads(body)}
+    existing = list_buckets(base, h)
+    created = 0
     for b in m["buckets"]:
         if b["id"] in existing:
             continue
@@ -176,6 +199,25 @@ def cmd_restore(d):
                             {**h, "Content-Type": "application/json"})
         if status not in (200, 201):
             raise SystemExit(f"storage_backup: cannot create a bucket on the target (HTTP {status})")
+        created += 1
+    # Every bucket, existing or just created, must now have exactly the backed-up settings. A bucket
+    # that already existed with other settings (for example public instead of private) is NOT
+    # changed silently: the restore stops before uploading anything, and the difference is reported.
+    target = list_buckets(base, h)
+    problems = []
+    for b in m["buckets"]:
+        if b["id"] not in target:
+            problems.append(f"bucket {b['id']}: missing on the target")
+        else:
+            problems += [f"bucket {b['id']}: {k} differs from the backup" for k in bucket_differences(b, target[b["id"]])]
+    if problems:
+        print("Storage bucket settings: FAILED (target differs from the backup; no files uploaded)")
+        for p in problems:
+            print(f"  MISMATCH {p}")
+        print("  Fix the bucket settings on the target (or restore into an empty project) and run the restore again.")
+        return 1
+    print(f"Storage bucket settings: OK ({len(m['buckets'])} buckets: public/private, file-size limit and "
+          f"allowed file types match the backup; {created} created)")
     bad = 0
     for o in m["objects"]:
         with open(os.path.join(d, "objects", o["bucket"], safe_name(o["name"])), "rb") as f:

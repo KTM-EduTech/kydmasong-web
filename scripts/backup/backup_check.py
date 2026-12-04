@@ -8,8 +8,9 @@
                                     same number of rows (as counted just before or just after the dump).
   restored DUMP RESTORED SCHEMAS    Every table of the given schemas ("*" = all) must have the same number
                                     of rows in the restored database as in the dump.
-  hashes BEFORE AFTER RESTORED      Every table's restored content fingerprint (hash_rows.sql) must equal
-                                    the live one just before or just after the dump.
+  hashes BEFORE AFTER RESTORED      Every restored content hash (hash_rows.sql: one per site table, one
+                                    per column of the account tables) must equal the live one just
+                                    before or just after the dump. Keys only the restore has are ignored.
   fingerprint SOURCE RESTORED       Structure (fingerprint.sql) must match: RLS, columns, constraints,
                                     indexes, functions, triggers, policies, grants, sequences, migration
                                     history; extensions of the source must all be installed.
@@ -129,7 +130,7 @@ def read_pairs(path):
 
 
 def cmd_hashes(before_path, after_path, restored_path):
-    """Every table's restored content must equal the live content just before or just after the dump."""
+    """Every restored hash must equal the live one just before or just after the dump."""
     before, after, restored = read_pairs(before_path), read_pairs(after_path), read_pairs(restored_path)
     problems = []
     for table in sorted(set(before) | set(after)):
@@ -138,7 +139,10 @@ def cmd_hashes(before_path, after_path, restored_path):
             problems.append(f"{table}: missing after restore")
         elif r not in (before.get(table), after.get(table)):
             problems.append(f"{table}: restored content differs from the live database")
-    return report("Content check (restored data vs live database)", problems, len(set(before) | set(after)))
+    keys = set(before) | set(after)
+    columns = sum(1 for k in keys if k.count(".") == 2)
+    return report("Content check (restored data vs live database)", problems, len(keys),
+                  f"items: {len(keys) - columns} tables, {columns} account columns")
 
 
 def read_fingerprint(path):

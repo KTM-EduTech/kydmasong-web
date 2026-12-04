@@ -12,19 +12,25 @@ this GitHub repository; Netlify settings are listed in docs/DEPLOYMENT.md.
 
 `.github/workflows/backup.yml` runs `scripts/backup/backup.sh` with the pinned Supabase CLI (3.5.0):
 
-1. **Capture (read-only):** row counts of every table in the backup's scope, content hashes, the
-   structure fingerprint, and a list of tables holding data that the CLI does not dump.
-2. **Dump:** `roles.sql`, `schema.sql`, `data.sql` (Supabase's documented method), plus
+1. **Capture (read-only):** row counts of every table in the backup's scope, content hashes (one per
+   site table, and one per column of the account tables, so every password hash, account attribute,
+   identity and two-factor secret is compared), the structure fingerprint, and a list of tables
+   holding data that are not in the backup. Hashes are keyed with a random per-run key and never
+   printed, so they cannot be used to guess a value.
+2. **Dump:** `roles.sql`, `schema.sql`, `data.sql` (Supabase's documented method; sign-in sessions
+   and single-use tokens deliberately left out, see 4.3), plus
    `migrations_schema.sql`/`migrations_data.sql` (migration history), `extensions.sql`,
    `platform_objects.sql` (policies and triggers on Supabase-managed tables), `privileges.sql` (exact
-   privileges of anon, authenticated, service_role and PUBLIC), and every Storage file
+   privileges of anon, authenticated, service_role and PUBLIC), `invalidate_sessions.sql` (the
+   sign-out step of every restore), and every Storage file
    with `storage/manifest.json` (bucket settings, paths, sizes, SHA-256).
 3. **Completeness:** every table in scope must be in the dump with the same rows as the live database
    (counted just before or just after the dump); every Storage file must download with the size and
    MD5 recorded by Storage.
 4. **Encrypt** (OpenPGP, AES-256, passphrase) and check the file decrypts into an identical copy.
 5. **Restore test** of that decrypted copy into a disposable local Supabase on the runner, then
-   check rows, content hashes, structure, id counters, Storage files, and an application smoke test.
+   check rows, content hashes, structure, id counters, that everyone is signed out, Storage bucket
+   settings and files, and an application smoke test.
 6. Delete every unencrypted file; upload **only** `kydmasong-db.tar.gz.gpg` (kept 90 days).
 
 Any failure stops the run before step 6: an incomplete or unverified backup is never uploaded.
@@ -33,7 +39,7 @@ Any failure stops the run before step 6: an incomplete or unverified backup is n
 
 What the Supabase CLI 3.5.0 dumps was read from the CLI's own dump scripts (the `schema` dump excludes
 Supabase-managed schemas; the `data` dump excludes a shorter list and keeps `auth` and `storage` data).
-Each run also prints, by name, every table that holds data but is outside the dump.
+Each run also prints, by name and with the reason, every table that holds data but is not in the backup.
 
 | Item | In the backup? | How | Verified by restore test |
 |---|---|---|---|
@@ -41,12 +47,13 @@ Each run also prints, by name, every table that holds data but is outside the du
 | Functions, triggers, RLS policies on the site's tables | **Yes** | `schema.sql` | Structure fingerprint |
 | Exact privileges (anon, authenticated, service_role, PUBLIC) | **Yes** | `privileges.sql` (a new project's default privileges would otherwise widen them; found by the recovery test) | Structure fingerprint (grants) |
 | Id counters (sequences) | **Yes** | `data.sql` (setval) | Every counter ≥ highest id |
-| Admin accounts: `auth.users` incl. password hashes, `auth.identities` | **Yes** | `data.sql` | Rows and keys; synthetic admin signs in with the **original** password (local Supabase) |
-| Two-factor factors (`auth.mfa_factors`) | **Yes (rows)** | `data.sql` | Synthetic admin passes two-factor with the **original** secret (local Supabase). **Not verified for a hosted project**: see 4.3 |
-| Sessions and refresh tokens (`auth.sessions`, `auth.refresh_tokens`) | Yes | `data.sql` | Rows. Old tokens do not work on a new project (different signing keys) |
+| Accounts: `auth.users` incl. password hashes, confirmation, ban and metadata; `auth.identities` | **Yes** | `data.sql` | Every column hashed and compared (named on mismatch, values never shown). Four synthetic accounts: admin, editor, banned (still refused), unverified two-factor; each signs in with its **original** password (local Supabase) |
+| Two-factor factors (`auth.mfa_factors`) | **Yes** | `data.sql` | Every column hashed, incl. secret and status. Synthetic admin passes two-factor with the **original** secret (local Supabase). **Not verified for a hosted project**: see 4.3 |
+| Auth audit log (`auth.audit_log_entries`) | Yes | `data.sql` | Rows |
+| Sign-in sessions, refresh tokens, two-factor challenges, password-reset / confirmation / magic-link tokens (`auth.sessions`, `refresh_tokens`, `mfa_amr_claims`, `mfa_challenges`, `one_time_tokens`, `flow_state`, `saml_relay_states`, `oauth_authorizations`, `oauth_client_states`; token columns of `auth.users`) | **No, by design** | Left out of `data.sql` (`-x`); cleared on restore by `invalidate_sessions.sql` | Tables empty and token columns blank after restore; a refresh token, an access token and a password-reset link that worked before the backup are refused afterwards (see 4.3) |
 | Sign-up trigger on `auth.users` (creates profiles) | **Yes** | `platform_objects.sql` (not in CLI dumps) | Trigger fires for a new user |
 | Storage upload policies on `storage.objects` | **Yes** | `platform_objects.sql` (not in CLI dumps) | Visitor upload refused, admin upload allowed |
-| Storage buckets (public flag, size limit, file types) | **Yes** | `data.sql` + manifest | Rows; bucket recreated if missing |
+| Storage buckets (public flag, size limit, file types) | **Yes** | `data.sql` + manifest | Every bucket's public/private status, file-size limit and allowed file types must equal the manifest; a difference stops the Storage restore before any upload |
 | Storage file records (`storage.objects`) | Yes | `data.sql` | Rows and keys |
 | **Storage files themselves** | **Yes** | `storage/objects/...` + manifest | Uploaded to the restore and read back, SHA-256 identical; served publicly |
 | Migration history (`supabase_migrations`) | **Yes** | `migrations_*.sql` (excluded by CLI dumps) | Versions identical |
@@ -98,7 +105,7 @@ export RESTORE_URL='postgresql://postgres.<new-ref>:<password>@<pooler-host>:543
 python3 scripts/backup/pg_env.py RESTORE_URL psql --single-transaction -v ON_ERROR_STOP=1 \
   -f restore/roles.sql -f restore/extensions.sql -f restore/schema.sql -f restore/migrations_schema.sql \
   -c 'SET session_replication_role = replica' \
-  -f restore/data.sql -f restore/migrations_data.sql \
+  -f restore/data.sql -f restore/migrations_data.sql -f restore/invalidate_sessions.sql \
   -c 'SET session_replication_role = origin' \
   -f restore/platform_objects.sql -f restore/privileges.sql
 ```
@@ -117,8 +124,25 @@ If it fails, nothing is changed: fix the cause (often a missing extension; enabl
   a hosted test project. After a restore, sign in: if the two-factor code is refused, remove the
   admin's factor (*Authentication → Users → user → MFA*: delete the factor) and enrol again under
   */admin/account*. This needs only Supabase dashboard access.
-* **Sessions:** old sessions cannot be used (new signing keys). To be sure, run
-  `delete from auth.sessions;` on the new project.
+* **Sessions and tokens: everyone starts signed out.** Exactly what happens:
+  * The backup never contains sign-in sessions, refresh tokens, unfinished two-factor challenges, or
+    password-reset, confirmation and magic-link tokens (the tables in section 2 are left out of
+    `data.sql`). Old sessions are therefore not restored.
+  * `invalidate_sessions.sql`, part of the restore transaction in 4.2, empties those tables and blanks
+    the token columns of `auth.users`. On a new project there is nothing to delete; it matters if a
+    restore is ever made into a project that already holds sessions.
+  * Result: every refresh token and every emailed link or code issued before the restore is refused.
+    Everyone, admins included, signs in again with their (restored) password and two-factor code.
+    Anyone who had asked for a password reset or email confirmation asks again.
+  * **Access tokens** (the short-lived tokens browsers hold) are signed, not stored. On a **new**
+    project they are refused, because it has different signing keys. If you ever restore into the
+    **same** project, Auth should refuse them because their session no longer exists (the recovery
+    test checks this), but the database API
+    checks only signature and expiry, so one could still read or write what its owner was allowed
+    to until it expires (1 hour by default). If you suspect a token was stolen, rotate the project's
+    JWT signing keys in the Supabase dashboard after the restore; that ends them at once.
+  * The recovery test measures each of these on every run (it prints `INFO` with the result for the
+    database API).
 * **Project settings that are not in any backup:** sign-ups off, password rules, MFA (TOTP) enabled,
   Site URL / redirect URLs, SMTP. Set them as they were (see docs/DEPLOYMENT.md).
 
@@ -130,8 +154,12 @@ SUPABASE_URL=https://<new-ref>.supabase.co SUPABASE_SERVICE_KEY='<new secret/ser
 SUPABASE_URL=https://<new-ref>.supabase.co python3 scripts/backup/storage_backup.py check-public restore/storage
 ```
 
-`restore` creates missing buckets with the recorded settings, uploads every file, and reads each one
-back to compare its SHA-256. The upload rules come from `platform_objects.sql`.
+`restore` creates missing buckets with the recorded settings, then checks that **every** bucket has
+the backed-up public/private status, file-size limit and allowed file types. If any bucket differs
+(for example it already existed as public), it stops before uploading anything and names the bucket
+and the setting; fix the setting under *Storage → bucket → Edit* and run it again. It then uploads
+every file and reads each one back to compare its SHA-256. The upload rules come from
+`platform_objects.sql`.
 
 ### 4.5 Point the site at the new project
 
@@ -160,4 +188,6 @@ Content still references the old user ids (for example `activity_log.actor_id`);
   3.5.0 accepts a database URL only on its command line; on GitHub's single-use runner this is not
   visible to anyone else, and GitHub masks the secret in logs.
 * Third-party actions are pinned to full commit SHAs; the job has read-only repository permissions.
+* The backup holds password hashes and two-factor secrets (needed to restore accounts) but no sessions
+  or single-use tokens.
 * The disposable restore database exists only on the runner and is deleted with it.

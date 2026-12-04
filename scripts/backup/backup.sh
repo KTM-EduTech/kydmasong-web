@@ -12,7 +12,8 @@
 #   verify-encrypted      check the file is encrypted and decrypts into an identical copy ($WORK/check)
 #   init-local DIR        create a local Supabase project configured like the live one (TOTP on)
 #   start-target          start a disposable local Supabase (Docker) as the restore target
-#   restore               restore the decrypted copy into the target database (one transaction)
+#   restore               restore the decrypted copy into the target database (one transaction);
+#                         signs everyone out and voids single-use tokens (invalidate_sessions.sql)
 #   verify-restore        counts, content, structure, id counters; then restore and check the Storage
 #                         files; then the application smoke test
 #   stop-target           stop and delete the disposable target
@@ -25,7 +26,7 @@
 #   SOURCE_SERVICE_KEY    optional; only needed for private Storage buckets
 #   BACKUP_PASSPHRASE     encryption passphrase (encrypt / verify-encrypted)
 #   OUT_FILE              encrypted output file
-#   SMOKE_KNOWN_ADMIN     optional, synthetic test data only (see smoke_test.py)
+#   SMOKE_KNOWN_ACCOUNTS  optional, synthetic test data only (see smoke_test.py)
 # Secrets are passed in environment variables only; psql gets them through pg_env.py, never argv.
 # Logs show table names, file counts and OK/MISMATCH, never row counts, data or keys.
 set -euo pipefail
@@ -36,6 +37,10 @@ HERE="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 PLAIN="$WORK/plain"; CHECK="$WORK/check"; SRC="$WORK/source"; RES="$WORK/restored"; TARGET_DIR="$WORK/target"
 mkdir -p "$PLAIN" "$SRC" "$RES"
 CHECKPY=(python3 "$HERE/backup_check.py")
+# Sign-in sessions and single-use tokens: deliberately NOT backed up (same list in count_rows.sql).
+# A restored site starts with everyone signed out; see invalidate_sessions.sql.
+SESSION_TABLES=(auth.sessions auth.refresh_tokens auth.mfa_amr_claims auth.mfa_challenges auth.one_time_tokens
+                auth.flow_state auth.saml_relay_states auth.oauth_authorizations auth.oauth_client_states)
 
 psql_src() { python3 "$HERE/pg_env.py" SOURCE_DB_URL psql -X -q -At -v ON_ERROR_STOP=1 "$@"; }
 psql_dst() { python3 "$HERE/pg_env.py" RESTORE_URL psql -X -q -At -v ON_ERROR_STOP=1 "$@"; }
@@ -60,8 +65,15 @@ target_env() { # local keys of the disposable target (not secrets: fixed local d
   export RESTORE_URL="$DB_URL"
 }
 
+hash_key() { # random per-run key for the content hashes (hash_rows.sql); never printed
+  if [ "${1:-}" = new ]; then python3 -c 'import secrets; print(secrets.token_hex(32))' > "$SRC/hash_key"; fi
+  [ -s "$SRC/hash_key" ] || { echo "::error::No hash key: run 'capture before' first."; exit 1; }
+  HASH_KEY="$(cat "$SRC/hash_key")"; export HASH_KEY
+}
+
 step_capture() {
   local when="$1"
+  if [ "$when" = before ]; then hash_key new; else hash_key; fi
   psql_src -F $'\t' -v mode=dump -f "$HERE/count_rows.sql" > "$SRC/counts_$when.tsv"
   psql_src -F $'\t' -f "$HERE/hash_rows.sql" > "$SRC/hashes_$when.tsv"
   if [ "$when" = before ]; then
@@ -70,7 +82,7 @@ step_capture() {
     echo "Tables in the backup: $(wc -l < "$SRC/counts_before.tsv")"
     echo "Structure items recorded: $(wc -l < "$SRC/fingerprint.tsv")"
     if [ -s "$SRC/excluded.tsv" ]; then
-      echo "Tables holding data that the Supabase CLI does not dump (see docs/DISASTER-RECOVERY.md):"
+      echo "Tables holding data that are not in the backup, and why (see docs/DISASTER-RECOVERY.md):"
       sed 's/^/  /' "$SRC/excluded.tsv"
     else
       echo "No excluded table holds data."
@@ -83,8 +95,10 @@ step_dump() {
   mkdir -p "$PLAIN"
   supabase db dump --remote="$url" --role-only -f "$PLAIN/roles.sql"
   supabase db dump --remote="$url" -f "$PLAIN/schema.sql"
+  local t excl=()
+  for t in "${SESSION_TABLES[@]}"; do excl+=(-x "$t"); done
   supabase db dump --remote="$url" --data-only --use-copy \
-    -x storage.buckets_vectors -x storage.vector_indexes -f "$PLAIN/data.sql"
+    -x storage.buckets_vectors -x storage.vector_indexes "${excl[@]}" -f "$PLAIN/data.sql"
   # Migration history: excluded from both dumps above by the CLI, so dumped on its own.
   if [ "$(psql_src -c "select to_regclass('supabase_migrations.schema_migrations') is not null")" = t ]; then
     supabase db dump --remote="$url" -s supabase_migrations -f "$PLAIN/migrations_schema.sql"
@@ -100,6 +114,8 @@ step_dump() {
   # Exact privileges (a new project's default privileges would otherwise widen them on restore).
   psql_src -f "$HERE/privileges.sql" > "$PLAIN/privileges.sql"
   cp "$SRC/excluded.tsv" "$PLAIN/excluded_tables.tsv"
+  # The sign-out step of the restore travels with the backup, so the archive restores on its own.
+  cp "$HERE/invalidate_sessions.sql" "$PLAIN/invalidate_sessions.sql"
   # Storage: the files themselves, with a manifest of sizes and checksums.
   mkdir -p "$PLAIN/storage"
   psql_src -F $'\t' -v list=objects -f "$HERE/storage_list.sql" > "$SRC/storage_objects.tsv"
@@ -173,7 +189,8 @@ step_start_target() {
 step_restore() {
   target_env
   # Supabase's documented order, plus the pieces its dumps leave out (extensions, migration history,
-  # objects on managed tables) and the exact privileges, applied last. One transaction: any error leaves the target unchanged and fails the run.
+  # objects on managed tables), sign-out of every session and token (invalidate_sessions.sql), and
+  # the exact privileges, applied last. One transaction: any error leaves the target unchanged and fails the run.
   psql_dst --single-transaction \
     -f "$CHECK/roles.sql" \
     -f "$CHECK/extensions.sql" \
@@ -182,6 +199,7 @@ step_restore() {
     -c 'SET session_replication_role = replica' \
     -f "$CHECK/data.sql" \
     -f "$CHECK/migrations_data.sql" \
+    -f "$CHECK/invalidate_sessions.sql" \
     -c 'SET session_replication_role = origin' \
     -f "$CHECK/platform_objects.sql" \
     -f "$CHECK/privileges.sql" > /dev/null
@@ -190,6 +208,7 @@ step_restore() {
 
 step_verify_restore() {
   target_env
+  hash_key
   psql_dst -F $'\t' -v mode=dump -f "$HERE/count_rows.sql" > "$RES/counts.tsv"
   psql_dst -F $'\t' -f "$HERE/hash_rows.sql" > "$RES/hashes.tsv"
   psql_dst -F $'\t' -f "$HERE/fingerprint.sql" > "$RES/fingerprint.tsv"

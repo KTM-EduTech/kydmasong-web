@@ -3,11 +3,13 @@
 #
 # It never touches the live project: no secrets are used or available here. Two disposable local
 # Supabase stacks (Docker) run on GitHub's runner and are deleted at the end:
-#   source  this repository's migrations + synthetic content, users (admin with two-factor) and files
+#   source  this repository's migrations + synthetic content, four kinds of account (admin with
+#           two-factor, editor, unverified two-factor, banned), live sessions and files
 #   target  an empty Supabase into which the encrypted backup is decrypted and restored
 # Then the restored site is checked: row counts, content hashes, structure (RLS, policies, triggers,
-# functions, grants, migration history), id counters, Storage files and an application smoke test
-# (the ORIGINAL admin password and two-factor secret must still work).
+# functions, grants, migration history), id counters, Storage files and bucket settings, and an
+# application smoke test: the ORIGINAL passwords and two-factor secret must still work, and sessions,
+# refresh tokens and password-reset links issued before the backup must NOT.
 name: Backup recovery test
 on:
   pull_request:
@@ -68,10 +70,10 @@ jobs:
             "$RUNNER_TEMP/source.env" >> "$GITHUB_ENV"
           [ "$(wc -l < "$RUNNER_TEMP/source.env")" = 4 ]
 
-      - name: Seed synthetic data (users with two-factor, content, files)
+      - name: Seed synthetic data (four kinds of account, live sessions, content, files)
         run: |
           mkdir -p "$WORK"
-          python3 scripts/backup/ci_seed.py "$RUNNER_TEMP/known_admin.tsv"
+          python3 scripts/backup/ci_seed.py "$RUNNER_TEMP/known_accounts.json"
 
       - name: "Backup: capture, dump, check, encrypt, verify"
         run: |
@@ -92,7 +94,7 @@ jobs:
 
       - name: Verify the restored site
         run: |
-          export SMOKE_KNOWN_ADMIN="$(cat "$RUNNER_TEMP/known_admin.tsv")"
+          export SMOKE_KNOWN_ACCOUNTS="$RUNNER_TEMP/known_accounts.json"
           export SMOKE_REQUIRE_ADMIN_HASH=1
           scripts/backup/backup.sh verify-restore
 
@@ -102,4 +104,4 @@ jobs:
           scripts/backup/backup.sh stop-target || true
           supabase stop --no-backup --workdir "$SOURCE_DIR" > /dev/null 2>&1 || true
           scripts/backup/backup.sh cleanup || true
-          rm -rf "$RUNNER_TEMP/backup-out" "$RUNNER_TEMP/known_admin.tsv" "$RUNNER_TEMP/source.env"
+          rm -rf "$RUNNER_TEMP/backup-out" "$RUNNER_TEMP/known_accounts.json" "$RUNNER_TEMP/source.env"
