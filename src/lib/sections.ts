@@ -332,10 +332,23 @@ export const SECTION_DEFS: SectionDef[] = [
       { key: "intro", label: "Introduction", type: "textarea", max: 400 },
       { key: "url", label: "Embed or share URL", type: "url" },
       { key: "title", label: "Accessible title", type: "text", max: 120 },
-      { key: "height", label: "Height (px)", type: "number", min: 200, max: 1400 },
+      {
+        key: "size",
+        label: "Size",
+        type: "select",
+        help: "Videos look best at 16:9. Books and maps usually need a fixed height.",
+        // "fixed" stays first: embeds saved before this option existed keep their pixel height.
+        options: [
+          { value: "fixed", label: "Fixed height" },
+          { value: "16:9", label: "Widescreen 16:9 (videos)" },
+          { value: "4:3", label: "Standard 4:3" },
+          { value: "1:1", label: "Square 1:1" },
+        ],
+      },
+      { key: "height", label: "Height (px)", type: "number", min: 200, max: 1400, help: "On small screens the frame is never taller than most of the screen.", showIf: { key: "size", equals: ["fixed"] } },
       { key: "show_link", label: "Also show an 'Open in new tab' link", type: "boolean" },
     ],
-    defaults: { height: 720, show_link: true },
+    defaults: { size: "fixed", height: 720, show_link: true },
   },
   {
     type: "link_groups",
@@ -392,6 +405,18 @@ export const SECTION_DEFS: SectionDef[] = [
 export const SECTION_BY_TYPE = Object.fromEntries(SECTION_DEFS.map((d) => [d.type, d]));
 
 /** Allowed embed hosts and converter from share URLs to embeddable URLs. */
+/**
+ * Sandbox for third-party frames: they may run their own scripts in their own origin, open links in
+ * new tabs, submit their own forms and go full screen; they may NOT navigate this site's page,
+ * open modal dialogs or start downloads.
+ */
+export const EMBED_SANDBOX = "allow-scripts allow-same-origin allow-forms allow-popups allow-popups-to-escape-sandbox allow-presentation";
+
+/** CSS aspect-ratio for the Embed section's "size" option; null = fixed pixel height. */
+export function embedAspectRatio(size: unknown): string | null {
+  return size === "16:9" ? "16 / 9" : size === "4:3" ? "4 / 3" : size === "1:1" ? "1 / 1" : null;
+}
+
 export function toEmbedUrl(raw: string): string | null {
   let u: URL;
   try {
