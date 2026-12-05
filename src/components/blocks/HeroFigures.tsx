@@ -56,7 +56,7 @@ function ActionButton({ action, id }: { action: HeroAction; id: string }) {
           <button type="button" onClick={close} className="absolute right-3 top-3 rounded-full p-2 text-on-band/70 transition hover:text-on-band" aria-label="Close">
             <X size={22} aria-hidden />
           </button>
-          <h3 id={`${id}-title`} className="font-display text-3xl tracking-wide">{action.modal.title}</h3>
+          <h2 id={`${id}-title`} className="font-display text-3xl tracking-wide">{action.modal.title}</h2>
           {action.modal.text && <p className="mx-auto mt-3 max-w-sm text-on-band/80">{action.modal.text}</p>}
           <div className="mt-8">
             <GoLink href={action.url} className={`${btnBase} ${btnVariant.gold}`} onClick={close}>

@@ -55,7 +55,8 @@ export const viewport: Viewport = {
 export default async function RootLayout({ children }: { children: React.ReactNode }) {
   const s = await getSettings();
   // Set the theme before first paint: saved choice, else the CMS default (light).
-  const themeScript = `(function(){try{var t=localStorage.getItem('ktm-theme');if(t!=='light'&&t!=='dark')t=${JSON.stringify(s.default_theme)};document.documentElement.setAttribute('data-theme',t)}catch(e){document.documentElement.setAttribute('data-theme','light')}})();`;
+  // Also marks that scripts run, so scroll-reveal may hide content until it animates in (see .reveal-on).
+  const themeScript = `(function(){document.documentElement.classList.add('reveal-on');try{var t=localStorage.getItem('ktm-theme');if(t!=='light'&&t!=='dark')t=${JSON.stringify(s.default_theme)};document.documentElement.setAttribute('data-theme',t)}catch(e){document.documentElement.setAttribute('data-theme','light')}})();`;
   return (
     <html lang="en" data-theme={s.default_theme} className={`${poppins.variable} ${anton.variable}`} suppressHydrationWarning>
       <head>
