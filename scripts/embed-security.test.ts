@@ -4,6 +4,7 @@ import { checkEmbeddable, isPublicAddress, type CheckDeps } from "../src/lib/emb
 import { FRAME_ALLOWED_HOSTS, frameSrcDirective, isFrameAllowedHost } from "../src/lib/frame-hosts";
 import { parseSettings } from "../src/lib/settings";
 import { readFileSync } from "node:fs";
+import { FRAME_ANCESTOR_ORIGINS, buildSecurityHeaders, isValidAncestorOrigin } from "../src/lib/security-headers";
 
 let fail = 0;
 let count = 0;
@@ -101,7 +102,25 @@ const OUR = "www.kydmasong.net";
   t("csp: frame-src covers every trusted host", FRAME_ALLOWED_HOSTS.every((h) => dir.includes(`https://${h}`)));
   t("csp: hosts the existing Embed section and maps need are present", ["www.google.com", "www.youtube-nocookie.com", "www.youtube.com", "read.bookcreator.com"].every(isFrameAllowedHost));
   const cfg = readFileSync(new URL("../next.config.ts", import.meta.url), "utf8");
-  t("csp: next.config builds frame-src from the allowlist", cfg.includes("frameSrcDirective()") && !/"frame-src https:"/.test(cfg));
+  const sh = readFileSync(new URL("../src/lib/security-headers.ts", import.meta.url), "utf8");
+  t("csp: next.config builds frame-src from the allowlist", cfg.includes("buildSecurityHeaders(") && sh.includes("frameSrcDirective()") && !/"frame-src https:"/.test(cfg + sh));
+
+  /* ---- who may frame this site (frame-ancestors) ---- */
+  const ancestors = (hs: { key: string; value: string }[]) => (hs.find((h) => h.key === "Content-Security-Policy")?.value ?? "").split("; ").find((d) => d.startsWith("frame-ancestors"));
+  const xfo = (hs: { key: string; value: string }[]) => hs.find((h) => h.key === "X-Frame-Options")?.value;
+  const none = buildSecurityHeaders({ supabaseHost: "x.supabase.co", isDev: false, frameAncestors: [] });
+  t("framing: with no tester listed, public pages are as strict as today", ancestors(none.publicHeaders) === "frame-ancestors 'self'" && xfo(none.publicHeaders) === "SAMEORIGIN" && JSON.stringify(none.publicHeaders) === JSON.stringify(none.strictHeaders));
+  const one = buildSecurityHeaders({ supabaseHost: "x.supabase.co", isDev: false, frameAncestors: ["https://tester.example.com"] });
+  t("framing: a listed tester may frame public pages", ancestors(one.publicHeaders) === "frame-ancestors 'self' https://tester.example.com" && xfo(one.publicHeaders) === undefined);
+  t("framing: admin and API stay unframeable by other sites", ancestors(one.strictHeaders) === "frame-ancestors 'self'" && xfo(one.strictHeaders) === "SAMEORIGIN");
+  t("framing: the rest of the policy is identical for public and admin", (one.publicHeaders.find((h) => h.key === "Content-Security-Policy")!.value.replace(/frame-ancestors[^;]*/, "")) === (one.strictHeaders.find((h) => h.key === "Content-Security-Policy")!.value.replace(/frame-ancestors[^;]*/, "")));
+  const refused = ["http://tester.example.com", "https://*.example.com", "https://tester.example.com/path", "https://tester.example.com/", "*", "https://localhost", "https://1.2.3.4", "https://user:pw@tester.example.com", "'self'", "tester.example.com"];
+  t("framing: only exact https origins accepted", refused.every((o) => !isValidAncestorOrigin(o)) && isValidAncestorOrigin("https://respolens.ktmedu.dev") && isValidAncestorOrigin("https://tool.example.com:8443"), refused.filter(isValidAncestorOrigin).join());
+  let threw = false;
+  try { buildSecurityHeaders({ supabaseHost: "x", isDev: false, frameAncestors: ["https://*.example.com"] }); } catch { threw = true; }
+  t("framing: an invalid origin stops the build instead of loosening the rule", threw);
+  t("framing: shipped list contains only valid origins", FRAME_ANCESTOR_ORIGINS.every(isValidAncestorOrigin));
+  t("framing: next.config makes /admin and /api strict after the public rule", /source: "\/:path\*", headers: publicHeaders[\s\S]*source: "\/admin\/:path\*", headers: \[\.\.\.strictHeaders[\s\S]*source: "\/api\/:path\*", headers: strictHeaders/.test(cfg));
   const outside = resolveEmbed("website_embed", { url: "https://evil.example.com/page" }, [...APPROVED, "evil.example.com"]);
   t("render: approved in Settings but not allowlisted → link card, no frame", outside.kind === "link");
   t("settings: hosts outside the allowlist are dropped", JSON.stringify(parseSettings({ embed_domains: ["sites.google.com", "evil.example.com"] }).embed_domains) === JSON.stringify(["sites.google.com"]));

@@ -1,4 +1,4 @@
-import { frameSrcDirective } from "./src/lib/frame-hosts";
+import { buildSecurityHeaders } from "./src/lib/security-headers";
 import type { NextConfig } from "next";
 
 const supabaseHost = (() => {
@@ -10,29 +10,8 @@ const supabaseHost = (() => {
 })();
 
 const isDev = process.env.NODE_ENV !== "production";
-const csp = [
-  "default-src 'self'",
-  `script-src 'self' 'unsafe-inline' https://www.google.com https://www.gstatic.com${isDev ? " 'unsafe-eval'" : ""}`,
-  "style-src 'self' 'unsafe-inline'",
-  "img-src 'self' data: blob: https:",
-  "font-src 'self' data:",
-  `connect-src 'self' https://${supabaseHost} wss://${supabaseHost}`,
-  // Frames: only the trusted hosts in src/lib/frame-hosts.ts (Settings can switch them on or off, never add others).
-  frameSrcDirective(),
-  "frame-ancestors 'self'",
-  "base-uri 'self'",
-  "form-action 'self'",
-  "object-src 'none'",
-].join("; ");
-
-const securityHeaders = [
-  { key: "Content-Security-Policy", value: csp },
-  { key: "X-Content-Type-Options", value: "nosniff" },
-  { key: "Referrer-Policy", value: "strict-origin-when-cross-origin" },
-  { key: "X-Frame-Options", value: "SAMEORIGIN" },
-  { key: "Permissions-Policy", value: "camera=(), microphone=(), geolocation=()" },
-  { key: "Strict-Transport-Security", value: "max-age=63072000; includeSubDomains; preload" },
-];
+// Public pages may be framed by the origins in src/lib/security-headers.ts; /admin and /api never.
+const { publicHeaders, strictHeaders } = buildSecurityHeaders({ supabaseHost, isDev });
 
 const nextConfig: NextConfig = {
   // The classic caching model (fetch tags + updateTag) keeps the public site
@@ -51,8 +30,11 @@ const nextConfig: NextConfig = {
   },
   async headers() {
     return [
-      { source: "/:path*", headers: securityHeaders },
-      { source: "/admin/:path*", headers: [{ key: "X-Robots-Tag", value: "noindex, nofollow" }] },
+      // Later rules override earlier ones for the same header, so /admin and /api always end up strict.
+      { source: "/:path*", headers: publicHeaders },
+      { source: "/admin/:path*", headers: [...strictHeaders, { key: "X-Robots-Tag", value: "noindex, nofollow" }] },
+      { source: "/admin", headers: [...strictHeaders, { key: "X-Robots-Tag", value: "noindex, nofollow" }] },
+      { source: "/api/:path*", headers: strictHeaders },
     ];
   },
   turbopack: {
