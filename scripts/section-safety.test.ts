@@ -9,6 +9,7 @@ import { BLOCK_DEFS, LAYOUT_PRESETS, MAX_BLOCKS_PER_COLUMN, cleanBlocks, layoutP
 import { SECTION_CATEGORIES, SECTION_DEFS } from "../src/lib/sections";
 import { validateSections } from "../src/lib/section-validate";
 import { collectMediaIds } from "../src/lib/media";
+import { MAX_TEMPLATE_SECTIONS, isMissingTableError, parseTemplate, snapshotSections, templateSummary, validateTemplate } from "../src/lib/templates";
 import { skillsHeadingId } from "../src/components/blocks/SkillsFilter";
 
 let fail = 0;
@@ -142,6 +143,33 @@ t("validate: malformed style refused", (validateSections([{ type: "rich_text", d
   const layered = /@layer components\s*\{[\s\S]*?\.container-site\s*\{/.test(css);
   const unlayered = css.replace(/@layer components\s*\{[\s\S]*?\n\}/g, "").match(/^\.container-site\s*\{/m);
   t("css: .container-site is in @layer components (reading widths apply)", layered && !unlayered);
+}
+
+// Stage 3: templates (snapshots)
+{
+  const src = [{ id: "11111111-1111-4111-8111-111111111111", page_id: "x", position: 3, type: "rich_text", label: "  Intro  ", data: { heading: "Hi", style: { background: "navy" } }, visible: false, needs_review: true, review_note: "check" }];
+  const snap = snapshotSections(src);
+  t("templates: snapshot keeps type, label, content and visibility only", JSON.stringify(snap) === JSON.stringify([{ type: "rich_text", label: "Intro", data: { heading: "Hi", style: { background: "navy" } }, visible: false }]));
+  snap[0].data.heading = "changed";
+  t("templates: snapshot is a copy (editing it leaves the source alone)", src[0].data.heading === "Hi");
+  t("templates: unknown section types are not stored", snapshotSections([{ type: "evil", data: {} }, { type: "image", data: {} }]).length === 1);
+  const row = { id: "t1", kind: "page", name: "Landing", description: "", updated_at: "2026-12-06", sections: [{ type: "layout", data: {} }, { type: "nope", data: {} }, "junk", { type: "cta", data: [] }] };
+  const parsed = parseTemplate(row);
+  t("templates: stored rows read defensively (junk and unknown types dropped)", parsed?.sections.length === 1 && parsed.sections[0].type === "layout" && parsed.sections[0].visible === true);
+  t("templates: row with nothing usable is ignored", parseTemplate({ ...row, sections: [{ type: "nope", data: {} }] }) === null && parseTemplate(null) === null && parseTemplate({ ...row, kind: "other" }) === null);
+  t("templates: summary", parsed !== null && templateSummary(parsed) === "1 section" && templateSummary({ ...parsed, kind: "section" }) === "Layout (columns and blocks)");
+  const one = [{ type: "rich_text", label: null, data: {}, visible: true }];
+  t("templates: valid section template accepted", validateTemplate({ kind: "section", name: "Intro", sections: one }) === null);
+  t("templates: name required and limited", /name/.test(validateTemplate({ kind: "section", name: "  ", sections: one }) ?? "") && /80/.test(validateTemplate({ kind: "section", name: "x".repeat(81), sections: one }) ?? ""));
+  t("templates: section template holds exactly one section", /exactly one/.test(validateTemplate({ kind: "section", name: "x", sections: [...one, ...one] }) ?? ""));
+  const many = Array.from({ length: MAX_TEMPLATE_SECTIONS + 1 }, () => one[0]);
+  t("templates: page template limited to 40 sections", MAX_TEMPLATE_SECTIONS === 40 && /up to 40/.test(validateTemplate({ kind: "page", name: "x", sections: many }) ?? "") && validateTemplate({ kind: "page", name: "x", sections: many.slice(0, 40) }) === null);
+  t("templates: content rules apply (bad layout refused)", /recognise/.test(validateTemplate({ kind: "section", name: "x", sections: [{ type: "layout", label: null, data: { col1: [{ kind: "evil" }] }, visible: true }] }) ?? ""));
+  t("templates: missing-table errors recognised", isMissingTableError({ code: "PGRST205", message: "Could not find the table 'public.section_templates'" }) && isMissingTableError({ code: "42P01", message: "x" }) && !isMissingTableError({ code: "23505", message: "dup" }) && !isMissingTableError(null));
+  const fs = require("node:fs") as typeof import("node:fs");
+  const mig = fs.readFileSync(require("node:path").join(__dirname, "../supabase/migrations/20261206000001_section_templates.sql"), "utf8") as string;
+  t("migration: RLS on, admin-only policies, no visitor access, no TRUNCATE", /enable row level security/.test(mig) && (mig.match(/private\.is_admin\(\)/g) ?? []).length >= 5 && /revoke all on table public\.section_templates from anon/.test(mig) && /revoke truncate/.test(mig) && !/to anon/.test(mig.replace(/--.*$/gm, "")));
+  t("migration: no SEO or page fields stored", !/seo_|slug|title text/.test(mig));
 }
 
 // Skills heading ids

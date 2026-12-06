@@ -4,12 +4,12 @@ import { useRouter } from "next/navigation";
 import { useState } from "react";
 import { Copy, Eye, Pencil, Plus, Trash2 } from "@/components/icons";
 import { createPage, deletePage, duplicatePage, reorderPages, setPageStatus } from "@/app/admin/actions/pages";
-import { Button, Modal, PageHeading, StatusBadge, TextInput, useConfirm, useToast } from "@/components/admin/ui";
+import { Button, Modal, PageHeading, Select, StatusBadge, TextInput, useConfirm, useToast } from "@/components/admin/ui";
 import { SortableList } from "@/components/admin/Sortable";
 
 type Row = { id: string; title: string; slug: string; status: string; needs_review: boolean; updated_at: string; sort_order: number };
 
-export function PagesList({ pages, openNew }: { pages: Row[]; openNew: boolean }) {
+export function PagesList({ pages, openNew, pageTemplates = [] }: { pages: Row[]; openNew: boolean; pageTemplates?: { id: string; name: string; summary: string }[] }) {
   const router = useRouter();
   const toast = useToast();
   const confirm = useConfirm();
@@ -17,11 +17,12 @@ export function PagesList({ pages, openNew }: { pages: Row[]; openNew: boolean }
   const [creating, setCreating] = useState(openNew);
   const [title, setTitle] = useState("");
   const [slug, setSlug] = useState("");
+  const [templateId, setTemplateId] = useState("");
   const [busy, setBusy] = useState(false);
 
   const create = async () => {
     setBusy(true);
-    const r = await createPage({ title, slug });
+    const r = await createPage({ title, slug, templateId: templateId || null });
     setBusy(false);
     if (!r.ok) return toast("error", r.error);
     router.push(`/admin/pages/${r.data!.id}`);
@@ -112,6 +113,15 @@ export function PagesList({ pages, openNew }: { pages: Row[]; openNew: boolean }
         <div className="space-y-4">
           <TextInput label="Title" value={title} onChange={setTitle} required max={160} />
           <TextInput label="URL slug (optional)" value={slug} onChange={setSlug} help="Leave empty to create it from the title, e.g. my-new-page" />
+          {pageTemplates.length > 0 && (
+            <Select
+              label="Start from"
+              value={templateId}
+              onChange={setTemplateId}
+              options={[{ value: "", label: "A blank page (page header only)" }, ...pageTemplates.map((t) => ({ value: t.id, label: `Page template: ${t.name} (${t.summary})` }))]}
+              help="A page template copies its sections into the new page. The title, address and SEO settings are this page's own."
+            />
+          )}
           <div className="flex justify-end gap-2">
             <Button variant="secondary" onClick={() => setCreating(false)}>
               Cancel

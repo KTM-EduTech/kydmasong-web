@@ -2,9 +2,11 @@
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useMemo, useState } from "react";
-import { ArrowLeft, ChevronDown, ChevronRight, ClipboardCopy, ClipboardPaste, Copy, Eye, EyeOff, Flag, Palette, Plus, Save, Search, Trash2 } from "@/components/icons";
+import { ArrowLeft, Bookmark, ChevronDown, ChevronRight, ClipboardCopy, ClipboardPaste, Copy, Eye, EyeOff, Flag, Palette, Plus, Save, Search, Templates, Trash2 } from "@/components/icons";
 import clsx from "clsx";
 import { savePage } from "@/app/admin/actions/pages";
+import { saveTemplate } from "@/app/admin/actions/templates";
+import { MAX_TEMPLATE_DESCRIPTION, MAX_TEMPLATE_NAME, MAX_TEMPLATE_SECTIONS, snapshotSections, templateSummary, type Template, type TemplateKind } from "@/lib/templates";
 import { SECTION_BY_TYPE, SECTION_CATEGORIES, SECTION_DEFS, type SectionDef } from "@/lib/sections";
 import { STYLE_FIELDS, parseStyle } from "@/lib/section-style";
 import type { Page, Section } from "@/lib/types";
@@ -31,7 +33,17 @@ function readClip(): Clip | null {
   }
 }
 
-export function PageEditor({ page, sections, mediaUrls: initialUrls }: { page: Page; sections: Section[]; mediaUrls: Record<string, string> }) {
+export function PageEditor({
+  page,
+  sections,
+  mediaUrls: initialUrls,
+  templates: initialTemplates = { available: false, templates: [] },
+}: {
+  page: Page;
+  sections: Section[];
+  mediaUrls: Record<string, string>;
+  templates?: { available: boolean; templates: Template[] };
+}) {
   const router = useRouter();
   const toast = useToast();
   const confirm = useConfirm();
@@ -46,6 +58,12 @@ export function PageEditor({ page, sections, mediaUrls: initialUrls }: { page: P
   const [saving, setSaving] = useState(false);
   const [dirty, setDirty] = useState(false);
   const [mediaUrls] = useState(initialUrls);
+  const [templates, setTemplates] = useState(initialTemplates.templates);
+  /** The template being saved: one section (by key) or the whole page. */
+  const [saveAs, setSaveAs] = useState<{ kind: TemplateKind; key?: string } | null>(null);
+  const [tplName, setTplName] = useState("");
+  const [tplDescription, setTplDescription] = useState("");
+  const [tplBusy, setTplBusy] = useState(false);
   useUnsavedWarning(dirty);
 
   const upd = <K extends keyof Page>(k: K, v: Page[K]) => {
@@ -105,6 +123,37 @@ export function PageEditor({ page, sections, mediaUrls: initialUrls }: { page: P
   };
 
   const sortedDefs = useMemo(() => [...SECTION_DEFS].sort((a, b) => a.name.localeCompare(b.name)), []);
+  /** Copies a template's sections into this page (at the end). Nothing stays linked to the template. */
+  const insertTemplate = (t: Template) => {
+    const added = t.sections.map((sec) => {
+      const key = newKey();
+      return { key, id: `new-${key}`, type: sec.type, label: sec.label, data: structuredClone(sec.data), visible: sec.visible, needs_review: false, review_note: null } as EditSection;
+    });
+    setItems((xs) => [...xs, ...added]);
+    setOpen(added.length === 1 ? added[0].key : null);
+    setAdding(false);
+    setDirty(true);
+    toast("ok", added.length === 1 ? `Added a copy of "${t.name}".` : `Added ${added.length} sections from "${t.name}" at the end of the page.`);
+  };
+
+  const openSaveAs = (kind: TemplateKind, key?: string) => {
+    setSaveAs({ kind, key });
+    const sec = key ? items.find((i) => i.key === key) : undefined;
+    setTplName(kind === "page" ? p.title : sec ? sectionTitle(sec) : "");
+    setTplDescription("");
+  };
+  const submitTemplate = async () => {
+    if (!saveAs) return;
+    const source = saveAs.kind === "page" ? items : items.filter((i) => i.key === saveAs.key);
+    setTplBusy(true);
+    const r = await saveTemplate({ kind: saveAs.kind, name: tplName, description: tplDescription, sections: snapshotSections(source) });
+    setTplBusy(false);
+    if (!r.ok) return toast("error", r.error);
+    setTemplates((ts) => [...ts, r.data!.template].sort((a, b) => a.name.localeCompare(b.name)));
+    setSaveAs(null);
+    toast("ok", `Template "${r.data!.template.name}" saved. Find it under Add section → Your templates.`);
+  };
+
   const addSection = (d: SectionDef) => {
     const key = newKey();
     setItems((xs) => [...xs, { key, id: `new-${key}`, type: d.type, label: null, data: structuredClone(d.defaults), visible: true, needs_review: false, review_note: null }]);
@@ -142,6 +191,11 @@ export function PageEditor({ page, sections, mediaUrls: initialUrls }: { page: P
           >
             <Eye size={16} /> Preview
           </a>
+          {initialTemplates.available && (
+            <Button variant="secondary" onClick={() => openSaveAs("page")} disabled={!items.length}>
+              <Templates size={16} /> Save page as template
+            </Button>
+          )}
           {p.status === "published" ? (
             <Button variant="secondary" onClick={() => save("draft")} disabled={saving || p.slug === "home"}>
               Unpublish
@@ -212,6 +266,11 @@ export function PageEditor({ page, sections, mediaUrls: initialUrls }: { page: P
                     >
                       <Copy size={16} />
                     </button>
+                    {initialTemplates.available && (
+                      <button className="rounded-lg p-2 hover:bg-bg-alt" aria-label="Save section as template" title="Save as template" onClick={() => openSaveAs("section", s.key)}>
+                        <Bookmark size={16} />
+                      </button>
+                    )}
                     <button
                       className="rounded-lg p-2 hover:bg-bg-alt"
                       aria-label="Copy section to paste on another page"
@@ -372,6 +431,35 @@ export function PageEditor({ page, sections, mediaUrls: initialUrls }: { page: P
               </Button>
             )}
           </div>
+          {(() => {
+            const q = pickerQuery.trim().toLowerCase();
+            const shown = templates.filter((t) => !q || `${t.name} ${t.description} ${templateSummary(t)}`.toLowerCase().includes(q));
+            if (!initialTemplates.available || !shown.length) return null;
+            return (
+              <section aria-labelledby="add-templates">
+                <h3 id="add-templates" className="mb-1 text-sm font-semibold uppercase tracking-wider text-muted">
+                  Your templates
+                </h3>
+                <p className="mb-3 text-sm text-muted">Adds a copy at the end of the page. Changing the copy never changes the template. Manage templates under Templates.</p>
+                <ul className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
+                  {shown.map((t) => (
+                    <li key={t.id}>
+                      <button className="h-full w-full rounded-xl border border-gold bg-gold/10 p-4 text-left transition hover:border-navy hover:bg-bg-alt" onClick={() => insertTemplate(t)}>
+                        <span className="flex items-center gap-2 font-semibold">
+                          {t.kind === "page" ? <Templates size={14} aria-hidden /> : <Bookmark size={14} aria-hidden />}
+                          {t.name}
+                        </span>
+                        <span className="mt-1 block text-xs font-medium uppercase tracking-wider text-muted">
+                          {t.kind === "page" ? `Page template · ${templateSummary(t)}` : `Section template · ${templateSummary(t)}`}
+                        </span>
+                        {t.description && <span className="mt-1 block text-sm text-muted">{t.description}</span>}
+                      </button>
+                    </li>
+                  ))}
+                </ul>
+              </section>
+            );
+          })()}
           {SECTION_CATEGORIES.map((group) => {
             const q = pickerQuery.trim().toLowerCase();
             const defs = sortedDefs.filter((d) => (d.category ?? "text") === group.id && (!q || `${d.name} ${d.description} ${d.type}`.toLowerCase().includes(q)));
@@ -404,9 +492,37 @@ export function PageEditor({ page, sections, mediaUrls: initialUrls }: { page: P
               </section>
             );
           })}
-          {pickerQuery.trim() && !SECTION_DEFS.some((d) => `${d.name} ${d.description} ${d.type}`.toLowerCase().includes(pickerQuery.trim().toLowerCase())) && (
+          {pickerQuery.trim() &&
+            !SECTION_DEFS.some((d) => `${d.name} ${d.description} ${d.type}`.toLowerCase().includes(pickerQuery.trim().toLowerCase())) &&
+            !templates.some((t) => `${t.name} ${t.description} ${templateSummary(t)}`.toLowerCase().includes(pickerQuery.trim().toLowerCase())) && (
             <p className="text-sm text-muted">No section matches &ldquo;{pickerQuery}&rdquo;. Tip: a Layout section can hold images, text, videos, maps, buttons and cards in columns.</p>
           )}
+        </div>
+      </Modal>
+
+      <Modal open={saveAs !== null} onClose={() => setSaveAs(null)} title={saveAs?.kind === "page" ? "Save page as template" : "Save section as template"}>
+        <div className="space-y-4">
+          <p className="text-sm text-muted">
+            {saveAs?.kind === "page"
+              ? `Saves a copy of all ${items.length} section${items.length === 1 ? "" : "s"} on this page as they are now, including unsaved changes and hidden sections. The page title, address and SEO settings are not included.`
+              : "Saves a copy of this section as it is now, including unsaved changes."}{" "}
+            Later edits to this page don&rsquo;t change the template.
+          </p>
+          {saveAs?.kind === "page" && items.length > MAX_TEMPLATE_SECTIONS && (
+            <p role="alert" className="text-sm font-semibold text-red-700">
+              A page template can hold up to {MAX_TEMPLATE_SECTIONS} sections; this page has {items.length}.
+            </p>
+          )}
+          <TextInput label="Template name" value={tplName} onChange={setTplName} required max={MAX_TEMPLATE_NAME} />
+          <TextArea label="Description (optional)" value={tplDescription} onChange={setTplDescription} max={MAX_TEMPLATE_DESCRIPTION} rows={2} />
+          <div className="flex justify-end gap-2">
+            <Button variant="secondary" onClick={() => setSaveAs(null)}>
+              Cancel
+            </Button>
+            <Button onClick={submitTemplate} disabled={tplBusy || !tplName.trim() || (saveAs?.kind === "page" && items.length > MAX_TEMPLATE_SECTIONS)}>
+              {tplBusy ? "Saving…" : "Save template"}
+            </Button>
+          </div>
         </div>
       </Modal>
     </div>

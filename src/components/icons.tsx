@@ -55,6 +55,8 @@ import {
   faLocationDot,
   faMagnifyingGlass,
   faPaste,
+  faBookmark,
+  faLayerGroup,
   faClipboard,
   faPalette,
   faMagnifyingGlassPlus,
@@ -161,6 +163,8 @@ export const AlertTriangle = make(faTriangleExclamation, "AlertTriangle");
 export const Search = make(faMagnifyingGlass, "Search");
 export const ZoomIn = make(faMagnifyingGlassPlus, "ZoomIn");
 export const ClipboardCopy = make(faClipboard, "ClipboardCopy");
+export const Bookmark = make(faBookmark, "Bookmark");
+export const Templates = make(faLayerGroup, "Templates");
 export const ClipboardPaste = make(faPaste, "ClipboardPaste");
 export const Palette = make(faPalette, "Palette");
 export const Save = make(faFloppyDisk, "Save");

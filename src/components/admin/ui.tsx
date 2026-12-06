@@ -189,6 +189,7 @@ export function PageHeading({ title, description, actions }: { title: string; de
 /* -------------------------------------------------------------- Dialogs */
 export function Modal({ open, onClose, title, children, wide }: { open: boolean; onClose: () => void; title: string; children: React.ReactNode; wide?: boolean }) {
   const ref = useRef<HTMLDialogElement>(null);
+  const titleId = useId();
   useEffect(() => {
     const d = ref.current;
     if (!d) return;
@@ -198,6 +199,7 @@ export function Modal({ open, onClose, title, children, wide }: { open: boolean;
   return (
     <dialog
       ref={ref}
+      aria-labelledby={titleId}
       onClose={onClose}
       onCancel={(e) => {
         e.preventDefault();
@@ -211,7 +213,9 @@ export function Modal({ open, onClose, title, children, wide }: { open: boolean;
       {open && (
         <div className="flex max-h-[90vh] flex-col">
           <header className="flex items-center justify-between border-b border-line px-5 py-3.5">
-            <h2 className="font-semibold">{title}</h2>
+            <h2 id={titleId} className="font-semibold">
+              {title}
+            </h2>
             <button onClick={onClose} className="rounded-lg p-1 hover:bg-bg-alt" aria-label="Close">
               <X size={18} />
             </button>
