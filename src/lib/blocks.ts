@@ -88,6 +88,7 @@ export const BLOCK_DEFS: BlockDef[] = [
         label: "Buttons",
         type: "items",
         itemLabel: "Button",
+        help: "Up to three buttons are shown. Each needs a label and a link.",
         fields: [
           { key: "label", label: "Label", type: "text", max: 40 },
           { key: "url", label: "Link", type: "url" },
