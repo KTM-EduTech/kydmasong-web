@@ -67,6 +67,12 @@ system and affect every page.
 | Default meta description | Used when a page has none of its own |
 | Default social sharing image | Used when a page has no sharing image |
 
+## Embedded websites
+
+| Setting | Notes |
+|---|---|
+| Approved websites for embedding | Exact host names (such as `sites.google.com`) that Website embed and Embed code sections may show. No wildcards. Removing a host turns its embeds into "Open in a new tab" cards. See [Approve a website](#approve-a-website) |
+
 ## Blog
 
 | Setting | Notes |

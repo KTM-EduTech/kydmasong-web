@@ -44,15 +44,17 @@ Rules that always apply:
 | Call to action | Bold panel with one button | |
 | Contact form | The enquiry form | Submissions appear under **Enquiries** |
 | Location and availability | Locations, availability, email and map | Content comes from **Settings → Contact & location**. **Map shows** chooses the main base, the current location, or both side by side |
-| Embed | Content from an approved provider | Book Creator, YouTube and Google Maps. Any full Google Maps link works (a place, a search or *Share → Embed a map*); short *maps.app.goo.gl* links do not |
+| Embed | A YouTube, Book Creator or Google Maps link | The original embed section. Any full Google Maps link works (a place, a search or *Share → Embed a map*); short *maps.app.goo.gl* links do not |
+| Website embed | Another website, from its address | Approved websites only. See [Embed a website](#embed-a-website) |
+| Embed code | An `<iframe>` embed code from another website | Only the iframe is used; scripts are removed |
 | Link groups | Grouped lists of links, such as resources and tools | |
 | Image | A single image with an optional caption | Opens full size when clicked (can be changed to a link or nothing). Width: reading, medium or page width. Shape: original or cropped to 16:9, 4:3, 1:1 or 3:4 |
 
 In **Add a section**, section types are grouped (*Flexible layouts*, *Headers and text*, *Images and media*,
 *Projects, services and experience*, *Contact and calls to action*, *Embeds*), and the search box filters them
-by name or description. *Impact counters* and *Testimonials* are marked with a flag as a reminder that their
-content must be verified before they are shown. If you copied a section on another page, **Paste copied …**
-appears at the top of the window.
+by name or description. *Website embed* and *Embed code* are in the *Embeds* group. *Impact counters* and
+*Testimonials* are marked with a flag as a reminder that their content must be verified before they are shown.
+If you copied a section on another page, **Paste copied …** appears at the top of the window.
 
 ### Settings every section has
 
@@ -95,6 +97,7 @@ scan the page and help screen readers and search engines understand it.
 - There is no version history or undo after saving. Copy important text somewhere safe before large edits, or
   try changes on a duplicated page.
 - Two people editing the same page at the same time can overwrite each other's changes. The last save wins.
-- Embeds are limited to Book Creator, YouTube and Google Maps for security.
 - Images open in the image viewer only from *Image* sections, Image blocks and project pages. Images inside rich
   text do not open in the viewer.
+- Website embed and Embed code only show websites approved under **Settings → Embedded websites**, and some
+  websites refuse to be shown inside others. Visitors then get an "Open in a new tab" card.

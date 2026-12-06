@@ -3,38 +3,66 @@
   "subtitle": "Getting Started Guide and User Documentation",
   "author": "KTM EduTech",
   "language": "en-GB",
-  "version": "1.1",
-  "appliesTo": "kydmasong.net content manager, release 71366d4 (6 December 2026) and the reading-width fix",
+  "version": "1.2",
+  "appliesTo": "kydmasong.net content manager with layouts and blocks, Website embed and Embed code, and the reading-width fix (December 2026)",
   "parts": [
     {
       "id": "A",
       "title": "Getting started",
       "icon": "rocket",
-      "chapters": ["welcome", "signing-in", "first-tour"]
+      "chapters": [
+        "welcome",
+        "signing-in",
+        "first-tour"
+      ]
     },
     {
       "id": "B",
       "title": "Tutorials",
       "icon": "graduation",
-      "chapters": ["edit-a-page", "create-a-page", "build-a-layout", "homepage-hero", "add-a-project", "media-library", "menus", "enquiries", "blog"]
+      "chapters": [
+        "edit-a-page",
+        "create-a-page",
+        "build-a-layout",
+        "homepage-hero",
+        "add-a-project",
+        "media-library",
+        "embed-a-website",
+        "menus",
+        "enquiries",
+        "blog"
+      ]
     },
     {
       "id": "C",
       "title": "Feature reference",
       "icon": "book",
-      "chapters": ["pages-and-sections", "collections", "settings", "redirects-and-seo", "contact-form"]
+      "chapters": [
+        "pages-and-sections",
+        "collections",
+        "settings",
+        "redirects-and-seo",
+        "contact-form"
+      ]
     },
     {
       "id": "D",
       "title": "Troubleshooting and FAQ",
       "icon": "lifebuoy",
-      "chapters": ["troubleshooting", "faq"]
+      "chapters": [
+        "troubleshooting",
+        "faq"
+      ]
     },
     {
       "id": "E",
       "title": "Advanced",
       "icon": "gears",
-      "chapters": ["how-publishing-works", "maintenance", "limitations"]
+      "chapters": [
+        "how-publishing-works",
+        "maintenance",
+        "limitations"
+      ]
     }
   ]
 }

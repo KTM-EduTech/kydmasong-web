@@ -1,3 +1,4 @@
+import { frameSrcDirective } from "./src/lib/frame-hosts";
 import type { NextConfig } from "next";
 
 const supabaseHost = (() => {
@@ -16,7 +17,8 @@ const csp = [
   "img-src 'self' data: blob: https:",
   "font-src 'self' data:",
   `connect-src 'self' https://${supabaseHost} wss://${supabaseHost}`,
-  "frame-src https://www.google.com https://www.youtube-nocookie.com https://www.youtube.com https://read.bookcreator.com",
+  // Frames: only the trusted hosts in src/lib/frame-hosts.ts (Settings can switch them on or off, never add others).
+  frameSrcDirective(),
   "frame-ancestors 'self'",
   "base-uri 'self'",
   "form-action 'self'",

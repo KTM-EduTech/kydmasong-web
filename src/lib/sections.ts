@@ -22,7 +22,11 @@ export type Field =
   | (Base & { type: "strings" })
   | (Base & { type: "items"; fields: Field[]; itemLabel: string })
   /** A list of content blocks (Layout section columns). */
-  | (Base & { type: "blocks" });
+  | (Base & { type: "blocks" })
+  /** Website embed: address, "Check embedding" and a live preview (admin/EmbedFields.tsx). */
+  | (Base & { type: "embedUrl" })
+  /** Embed code: pasted iframe snippet, read into a safe frame description, with a live preview. */
+  | (Base & { type: "embedCode" });
 
 /** Groups in the "Add a section" picker. */
 export type SectionCategory = "layout" | "text" | "media" | "content" | "contact" | "embeds";
@@ -32,7 +36,7 @@ export const SECTION_CATEGORIES: { id: SectionCategory; title: string; hint?: st
   { id: "media", title: "Images and media" },
   { id: "content", title: "Projects, services and experience", hint: "These show items you manage elsewhere in the CMS." },
   { id: "contact", title: "Contact and calls to action" },
-  { id: "embeds", title: "Embeds" },
+  { id: "embeds", title: "Embeds", hint: "Show content from other websites. Only websites approved in Settings → Embedded websites can be shown." },
 ];
 
 export type SectionDef = {
@@ -43,6 +47,84 @@ export type SectionDef = {
   fields: Field[];
   defaults: Record<string, unknown>;
 };
+
+/** Size, frame and permission settings shared by Website embed and Embed code. */
+const EMBED_LAYOUT: Field[] = [
+  {
+    key: "sizing",
+    label: "Height",
+    type: "select",
+    options: [
+      { value: "ratio", label: "Keep a shape (aspect ratio)" },
+      { value: "fixed", label: "Set heights per screen size" },
+    ],
+  },
+  {
+    key: "aspect",
+    label: "Shape",
+    type: "select",
+    options: [
+      { value: "16/9", label: "Widescreen 16:9 (videos, slides)" },
+      { value: "4/3", label: "Standard 4:3" },
+      { value: "1/1", label: "Square 1:1" },
+      { value: "3/4", label: "Portrait 3:4 (documents)" },
+      { value: "9/16", label: "Tall 9:16 (phone screens)" },
+    ],
+    showIf: { key: "sizing", equals: ["ratio"] },
+  },
+  { key: "height_desktop", label: "Height on desktop (px)", type: "number", min: 200, max: 2400, showIf: { key: "sizing", equals: ["fixed"] } },
+  { key: "height_tablet", label: "Height on tablet (px)", type: "number", min: 200, max: 2400, showIf: { key: "sizing", equals: ["fixed"] } },
+  { key: "height_mobile", label: "Height on mobile (px)", type: "number", min: 200, max: 2400, showIf: { key: "sizing", equals: ["fixed"] } },
+  { key: "min_height", label: "Minimum height (px, optional)", type: "number", min: 0, max: 2400 },
+  {
+    key: "width",
+    label: "Width",
+    type: "select",
+    options: [
+      { value: "wide", label: "Page width" },
+      { value: "reading", label: "Reading width (narrower)" },
+      { value: "full", label: "Full width of the screen" },
+    ],
+  },
+  { key: "border", label: "Show a border", type: "boolean" },
+  {
+    key: "radius",
+    label: "Corners",
+    type: "select",
+    options: [
+      { value: "large", label: "Rounded" },
+      { value: "small", label: "Slightly rounded" },
+      { value: "none", label: "Square" },
+    ],
+  },
+  {
+    key: "scrolling",
+    label: "Scrolling inside the frame",
+    type: "select",
+    options: [
+      { value: "auto", label: "Allow scrolling" },
+      { value: "no", label: "No scrolling" },
+    ],
+  },
+  {
+    key: "permissions",
+    label: "Permissions",
+    type: "select",
+    help: "Standard lets the embedded site run, submit its own forms and open links in a new tab. Strict only lets it run. Neither can leave this page or reach your admin.",
+    options: [
+      { value: "standard", label: "Standard (recommended)" },
+      { value: "strict", label: "Strict" },
+    ],
+  },
+  { key: "show_link", label: "Show an “Open in a new tab” link under the frame", type: "boolean" },
+];
+
+/** Embed code adds "same shape as the code" (uses the snippet's width and height when it has them). */
+const EMBED_CODE_LAYOUT: Field[] = EMBED_LAYOUT.map((f) =>
+  f.key === "aspect" && f.type === "select" ? { ...f, options: [{ value: "code", label: "Same shape as the embed code" }, ...f.options] } : f,
+);
+
+const EMBED_DEFAULTS = { sizing: "ratio", aspect: "16/9", height_desktop: 720, height_tablet: 640, height_mobile: 560, width: "wide", border: true, radius: "large", scrolling: "auto", permissions: "standard", show_link: true };
 
 const link = (prefix: string, label: string): Field[] => [
   { key: `${prefix}_label`, label: `${label} label`, type: "text", max: 40 },
@@ -415,6 +497,34 @@ export const SECTION_DEFS: SectionDef[] = [
       { key: "show_link", label: "Also show an 'Open in new tab' link", type: "boolean" },
     ],
     defaults: { size: "fixed", height: 720, show_link: true },
+  },
+  {
+    type: "website_embed",
+    name: "Website embed",
+    description: "Paste a web address (for example a Google Site) and show that website on the page. Only approved websites can be embedded.",
+    category: "embeds",
+    fields: [
+      { key: "heading", label: "Heading", type: "text", max: 120 },
+      { key: "intro", label: "Introduction", type: "textarea", max: 400 },
+      { key: "url", label: "Website address", type: "embedUrl" },
+      { key: "title", label: "Accessible title", type: "text", max: 120, help: "Describes the embedded content for screen readers, e.g. “ICT Click Digital Media resources”." },
+      ...EMBED_LAYOUT,
+    ],
+    defaults: EMBED_DEFAULTS,
+  },
+  {
+    type: "embed_code",
+    name: "Embed code",
+    description: "Paste an <iframe> embed code from Google, YouTube or a learning platform. Only the iframe is used; scripts are removed.",
+    category: "embeds",
+    fields: [
+      { key: "heading", label: "Heading", type: "text", max: 120 },
+      { key: "intro", label: "Introduction", type: "textarea", max: 400 },
+      { key: "snippet", label: "Embed code", type: "embedCode" },
+      { key: "title", label: "Accessible title", type: "text", max: 120, help: "Used when the embed code has no title of its own." },
+      ...EMBED_CODE_LAYOUT,
+    ],
+    defaults: { ...EMBED_DEFAULTS, aspect: "code" },
   },
   {
     type: "link_groups",

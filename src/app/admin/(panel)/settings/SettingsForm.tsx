@@ -1,7 +1,8 @@
 "use client";
 import { useRouter } from "next/navigation";
 import { useState } from "react";
-import { Plus, Save, Trash2 } from "@/components/icons";
+import { Plus, Save, Trash2, X } from "@/components/icons";
+import { DEFAULT_EMBED_DOMAINS, MAX_EMBED_DOMAINS, normaliseDomain, FRAME_ALLOWED_HOSTS, NOT_ALLOWLISTED_MESSAGE, isFrameAllowedHost } from "@/lib/embeds";
 import { saveSettings } from "@/app/admin/actions/site";
 import type { SiteSettings } from "@/lib/settings";
 import { MediaPickerModal } from "@/components/admin/MediaPicker";
@@ -150,7 +151,77 @@ export function SettingsForm({ initial }: { initial: SiteSettings }) {
         <Card title="Blog">
           <Toggle label="Blog enabled (public)" checked={s.blog_enabled} onChange={(v) => set("blog_enabled", v)} help="While off, /blog is hidden from visitors and search engines. You can still write and preview posts." />
         </Card>
+        <Card title="Embedded websites">
+          <DomainList value={s.embed_domains} onChange={(v) => set("embed_domains", v)} />
+        </Card>
       </div>
     </>
+  );
+}
+
+/** Approved hosts for Website embed and Embed code sections, with validation as you type. */
+function DomainList({ value, onChange }: { value: string[]; onChange: (v: string[]) => void }) {
+  const [draft, setDraft] = useState("");
+  const [error, setError] = useState<string | null>(null);
+  const add = () => {
+    if (!draft.trim()) return;
+    const host = normaliseDomain(draft);
+    if (!host) return setError("Enter a host name such as sites.google.com. Wildcards (*), IP addresses and local names are not accepted.");
+    if (!isFrameAllowedHost(host)) return setError(`${host} ${NOT_ALLOWLISTED_MESSAGE} Allowed: ${FRAME_ALLOWED_HOSTS.join(", ")}.`);
+    if (value.includes(host)) return setError(`${host} is already on the list.`);
+    if (value.length >= MAX_EMBED_DOMAINS) return setError(`The list can hold up to ${MAX_EMBED_DOMAINS} hosts.`);
+    onChange([...value, host]);
+    setDraft("");
+    setError(null);
+  };
+  return (
+    <Field
+      label="Approved websites for embedding"
+      help="Website embed and Embed code sections can only show pages from these exact host names. Removing a host stops its embeds showing; visitors then see an “Open in a new tab” link instead. Save the settings after changing the list."
+    >
+      <ul className="flex flex-wrap gap-2" aria-label="Approved hosts">
+        {value.map((d) => (
+          <li key={d} className="inline-flex items-center gap-1 rounded-full bg-bg-alt px-3 py-1 text-sm">
+            {d}
+            <button type="button" onClick={() => onChange(value.filter((x) => x !== d))} aria-label={`Remove ${d}`} className="rounded-full p-0.5 hover:bg-line">
+              <X size={13} />
+            </button>
+          </li>
+        ))}
+        {value.length === 0 && <li className="text-sm text-muted">No websites approved: embeds will only show an “Open in a new tab” link.</li>}
+      </ul>
+      <div className="mt-2 flex gap-2">
+        <input
+          value={draft}
+          onChange={(e) => {
+            setDraft(e.target.value);
+            setError(null);
+          }}
+          onKeyDown={(e) => {
+            if (e.key === "Enter") {
+              e.preventDefault();
+              add();
+            }
+          }}
+          placeholder="e.g. sites.google.com or a full https:// address"
+          title={`Allowed: ${FRAME_ALLOWED_HOSTS.join(", ")}`}
+          aria-label="Add an approved host"
+          aria-invalid={Boolean(error)}
+          aria-describedby={error ? "embed-domain-error" : undefined}
+          className={inputCls}
+        />
+        <Button variant="secondary" onClick={add}>
+          Add
+        </Button>
+      </div>
+      {error && (
+        <p id="embed-domain-error" role="alert" className="mt-1.5 text-sm text-red-700">
+          {error}
+        </p>
+      )}
+      <button type="button" className="mt-2 text-sm text-muted underline underline-offset-4 hover:text-ink" onClick={() => onChange(Array.from(new Set([...value, ...DEFAULT_EMBED_DOMAINS])))}>
+        Add the recommended Google, YouTube and Book Creator hosts
+      </button>
+    </Field>
   );
 }
