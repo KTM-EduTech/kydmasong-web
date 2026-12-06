@@ -26,6 +26,9 @@ export const settingsSchema = z.object({
   primary_location_lng: z.number().min(-180).max(180).nullable().default(null),
   map_query: z.string().trim().max(200).default(""),
   current_location_label: z.string().trim().max(120).default(""),
+  current_location_lat: z.number().min(-90).max(90).nullable().default(null),
+  current_location_lng: z.number().min(-180).max(180).nullable().default(null),
+  current_map_query: z.string().trim().max(200).default(""),
   social: z
     .array(z.object({ platform: z.string().trim().min(1).max(30), url: z.string().trim().url() }))
     .max(12)

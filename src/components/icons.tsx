@@ -25,6 +25,7 @@ import {
   faBriefcase,
   faCheck,
   faChevronDown,
+  faChevronLeft,
   faChevronRight,
   faChevronUp,
   faCircleCheck,
@@ -53,6 +54,7 @@ import {
   faLocationArrow,
   faLocationDot,
   faMagnifyingGlass,
+  faMagnifyingGlassPlus,
   faMinus,
   faMoon,
   faNewspaper,
@@ -143,6 +145,7 @@ export const ArrowUp = make(faArrowUp, "ArrowUp");
 export const ArrowUpRight = make(faArrowUpRightFromSquare, "ArrowUpRight"); // external link
 export const ArrowsLeftRight = make(faArrowsLeftRight, "ArrowsLeftRight");
 export const ChevronDown = make(faChevronDown, "ChevronDown");
+export const ChevronLeft = make(faChevronLeft, "ChevronLeft");
 export const ChevronRight = make(faChevronRight, "ChevronRight");
 export const ChevronUp = make(faChevronUp, "ChevronUp");
 export const Menu = make(faBars, "Menu");
@@ -153,6 +156,7 @@ export const Check = make(faCheck, "Check");
 export const CheckCircle2 = make(faCircleCheck, "CheckCircle2");
 export const AlertTriangle = make(faTriangleExclamation, "AlertTriangle");
 export const Search = make(faMagnifyingGlass, "Search");
+export const ZoomIn = make(faMagnifyingGlassPlus, "ZoomIn");
 export const Save = make(faFloppyDisk, "Save");
 export const Pencil = make(faPen, "Pencil");
 export const Trash2 = make(faTrashCan, "Trash2");

@@ -5,9 +5,12 @@ import type { Section } from "@/lib/types";
 import { mediaUrl, type MediaMap } from "@/lib/media";
 import { plainToHtml, renderRichText } from "@/lib/richtext/render";
 import { EMBED_SANDBOX, embedAspectRatio, toEmbedUrl } from "@/lib/sections";
+import { mapsEmbedForCoords, mapsOpenLink } from "@/lib/maps";
 import { getExperiences, getProjects, getServices, getSettings, getSkills, isPreview } from "@/lib/data";
 import { Reveal } from "@/components/site/Reveal";
 import { MediaImage } from "./MediaImage";
+import { Lightbox } from "./Lightbox";
+import { MediaThumb, lightboxItem } from "./ImageView";
 import { SectionBoundary } from "./SectionBoundary";
 import { ImageCompare } from "./ImageCompare";
 import { SkillsFilter } from "./SkillsFilter";
@@ -663,10 +666,50 @@ async function ContactBlock({ d }: { d: D }) {
 }
 
 /* ------------------------------------------------------------- Location */
+type MapSpot = { label: string; title: string; lat: number; lng: number; open: string };
+function LocationMap({ spot, compact }: { spot: MapSpot; compact: boolean }) {
+  return (
+    <figure className={`flex flex-1 flex-col overflow-hidden rounded-[1.75rem] border border-line ${compact ? "min-h-[18rem]" : "min-h-[22rem]"}`}>
+      <iframe
+        title={`Map showing ${spot.title}`}
+        src={mapsEmbedForCoords(spot.lat, spot.lng)}
+        className={`w-full flex-1 ${compact ? "min-h-[16rem]" : "min-h-[22rem]"}`}
+        loading="lazy"
+        sandbox={EMBED_SANDBOX}
+        referrerPolicy="strict-origin-when-cross-origin"
+      />
+      {compact && (
+        <figcaption className="flex items-center justify-between gap-3 bg-surface px-5 py-3 text-sm">
+          <span>
+            <span className="text-muted">{spot.label}: </span>
+            <span className="font-semibold">{spot.title}</span>
+          </span>
+          {spot.open && (
+            <a href={spot.open} target="_blank" rel="noopener noreferrer" className="link-underline inline-flex items-center gap-1 font-medium">
+              Open <ArrowUpRight size={14} aria-hidden />
+              <span className="sr-only"> {spot.title} in Google Maps (opens in a new tab)</span>
+            </a>
+          )}
+        </figcaption>
+      )}
+    </figure>
+  );
+}
+
 async function Location({ d }: { d: D }) {
   const s = await getSettings();
-  const showMap = d.show_map !== false && s.primary_location_lat !== null && s.primary_location_lng !== null;
-  const mapsLink = s.map_query ? `https://maps.google.com/?q=${encodeURIComponent(s.map_query)}` : "";
+  const which = d.map_location === "current" || d.map_location === "both" ? d.map_location : "primary";
+  const primary: MapSpot | null =
+    s.primary_location_lat !== null && s.primary_location_lng !== null
+      ? { label: "Based in", title: s.primary_location_label || "Main base", lat: s.primary_location_lat, lng: s.primary_location_lng, open: mapsOpenLink(s.map_query, s.primary_location_lat, s.primary_location_lng) }
+      : null;
+  const current: MapSpot | null =
+    s.current_location_lat !== null && s.current_location_lng !== null
+      ? { label: "Currently in", title: s.current_location_label || "Current location", lat: s.current_location_lat, lng: s.current_location_lng, open: mapsOpenLink(s.current_map_query, s.current_location_lat, s.current_location_lng) }
+      : null;
+  const spots = d.show_map === false ? [] : which === "both" ? [primary, current].filter((x): x is MapSpot => !!x) : [which === "current" ? current : primary].filter((x): x is MapSpot => !!x);
+  // The main "Open in Maps" button keeps its old behaviour: the primary location's search name.
+  const mapsLink = s.map_query ? mapsOpenLink(s.map_query) : "";
   return (
     <section className="py-16 md:py-24">
       <div className="container-site grid items-stretch gap-8 lg:grid-cols-[0.8fr_1.2fr]">
@@ -699,15 +742,13 @@ async function Location({ d }: { d: D }) {
             {mapsLink && <Btn href={mapsLink} label="Open in Maps" variant="outline" />}
           </div>
         </Reveal>
-        {showMap && (
-          <Reveal className="min-h-[22rem] overflow-hidden rounded-[1.75rem] border border-line" delay={100}>
-            <iframe
-              title={`Map showing ${s.primary_location_label}`}
-              src={`https://www.google.com/maps?q=${s.primary_location_lat},${s.primary_location_lng}&z=12&output=embed`}
-              className="h-full min-h-[22rem] w-full"
-              loading="lazy"
-              referrerPolicy="no-referrer-when-downgrade"
-            />
+        {spots.length > 0 && (
+          <Reveal className={spots.length > 1 ? "grid gap-6 sm:grid-cols-2" : "flex"} delay={100}>
+            {spots.map((spot) => (
+              <div key={spot.label} className="flex flex-1 flex-col">
+                <LocationMap spot={spot} compact={spots.length > 1} />
+              </div>
+            ))}
           </Reveal>
         )}
       </div>
@@ -795,12 +836,34 @@ function LinkGroups({ d }: { d: D }) {
 function ImageBlock({ d, media }: { d: D; media: MediaMap }) {
   const id = str(d, "media_id");
   if (!id || !media[id]) return null;
+  const caption = str(d, "caption");
+  const alt = str(d, "alt");
+  const width = d.size === "narrow" ? "max-w-3xl" : d.size === "medium" ? "max-w-5xl" : "";
+  const onClick = d.on_click === "link" || d.on_click === "none" ? d.on_click : "zoom";
+  const href = onClick === "link" ? safeHref(str(d, "link_url")) : "";
+  const thumb = <MediaThumb id={id} media={media} aspect={d.aspect} altOverride={alt} sizes="(min-width: 1200px) 1200px, 100vw" />;
+  const item = onClick === "zoom" ? lightboxItem(id, media, caption, alt) : null;
   return (
     <section className="py-10 md:py-14">
-      <figure className={`container-site ${d.size === "narrow" ? "max-w-3xl" : ""}`}>
-        <MediaImage id={id} media={media} className="h-auto w-full rounded-[1.75rem]" sizes="(min-width: 1200px) 1200px, 100vw" />
-        {str(d, "caption") && <figcaption className="mt-3 text-sm text-muted">{str(d, "caption")}</figcaption>}
-      </figure>
+      {/* .container-site sets its own max-width, so the narrower widths go on an inner wrapper. */}
+      <div className="container-site">
+        <div className={`mx-auto ${width}`}>
+          {item ? (
+            <Lightbox items={[item]} thumbs={[thumb]} itemClassName="rounded-[1.75rem]" showCaptions />
+          ) : (
+            <figure>
+              {href ? (
+                <Link href={href} className="block overflow-hidden rounded-[1.75rem]" {...(isExternal(href) ? { target: "_blank", rel: "noopener noreferrer" } : {})}>
+                  {thumb}
+                </Link>
+              ) : (
+                <div className="overflow-hidden rounded-[1.75rem]">{thumb}</div>
+              )}
+              {caption && <figcaption className="mt-3 text-sm text-muted">{caption}</figcaption>}
+            </figure>
+          )}
+        </div>
+      </div>
     </section>
   );
 }

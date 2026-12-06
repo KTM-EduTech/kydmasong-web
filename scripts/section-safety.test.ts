@@ -1,7 +1,9 @@
 // Run: npm run test:sections  (no network, no database)
 // Checks the section-safety rules: rich-text sanitising, frame sandbox, embed sizes, valid ids.
 import { sanitize, isAllowedRichTextFrame, renderRichText } from "../src/lib/richtext/render";
-import { EMBED_SANDBOX, SECTION_BY_TYPE, embedAspectRatio, toEmbedUrl } from "../src/lib/sections";
+import { EMBED_SANDBOX, SECTION_BY_TYPE, embedAspectRatio, imageAspectRatio, toEmbedUrl } from "../src/lib/sections";
+import { googleMapsEmbedUrl, isShortMapLink, mapsEmbedForCoords, mapsOpenLink } from "../src/lib/maps";
+import { parseSettings } from "../src/lib/settings";
 import { skillsHeadingId } from "../src/components/blocks/SkillsFilter";
 
 let fail = 0;
@@ -61,6 +63,38 @@ t("embed defaults unchanged for height", SECTION_BY_TYPE["embed"].defaults.heigh
 t("sandbox never allows top navigation, modals or downloads", !/top-navigation|allow-modals|allow-downloads/.test(EMBED_SANDBOX));
 t("toEmbedUrl unchanged: YouTube watch -> nocookie embed", toEmbedUrl("https://www.youtube.com/watch?v=abc123def45") === "https://www.youtube-nocookie.com/embed/abc123def45");
 t("toEmbedUrl unchanged: unknown host refused", toEmbedUrl("https://evil.example/x") === null);
+
+// Google Maps links (Stage 1)
+const G = "https://www.google.com/maps";
+t("maps: embed link kept as-is", toEmbedUrl(`${G}/embed?pb=!1m18!2abc`) === `${G}/embed?pb=!1m18!2abc`);
+t("maps: embed link on maps.google.com normalised to www", googleMapsEmbedUrl("https://maps.google.com/maps/embed?pb=x") === `${G}/embed?pb=x`);
+t("maps: place link -> search embed with zoom", toEmbedUrl(`${G}/place/Koh+Samui/@9.51,100.01,12z/data=!3m1`) === `${G}?q=Koh%20Samui&z=12&output=embed`, String(toEmbedUrl(`${G}/place/Koh+Samui/@9.51,100.01,12z/data=!3m1`)));
+t("maps: search link", toEmbedUrl(`${G}/search/Samut+Prakan`) === `${G}?q=Samut%20Prakan&z=14&output=embed`);
+t("maps: ?q= link (maps.google.com)", toEmbedUrl("https://maps.google.com/?q=Bangkok") === `${G}?q=Bangkok&z=14&output=embed`, String(toEmbedUrl("https://maps.google.com/?q=Bangkok")));
+t("maps: coordinates link", toEmbedUrl(`${G}/@13.6,100.6,11z`) === `${G}?q=13.6,100.6&z=11&output=embed`);
+t("maps: country domain accepted, output on www.google.com", toEmbedUrl("https://www.google.co.th/maps/place/Bangkok") === `${G}?q=Bangkok&z=14&output=embed`);
+t("maps: short share link refused but recognised", toEmbedUrl("https://maps.app.goo.gl/AbC123") === null && isShortMapLink("https://maps.app.goo.gl/AbC123"));
+t("maps: other Google pages refused", toEmbedUrl("https://www.google.com/search?q=x") === null);
+t("maps: look-alike host refused", toEmbedUrl("https://google.com.evil.example/maps/place/x") === null && toEmbedUrl("https://evilgoogle.com/maps/place/x") === null);
+t("maps: http refused", toEmbedUrl("http://www.google.com/maps/place/x") === null);
+t("maps: injected characters are encoded", (toEmbedUrl(`${G}/place/%22%3E%3Cscript%3E`) ?? "").includes("%22%3E%3Cscript%3E"));
+t("maps: zoom clamped", mapsEmbedForCoords(1, 2, 99).endsWith("z=21&output=embed"));
+t("maps: open link prefers the search name", mapsOpenLink("Koh Samui", 1, 2) === "https://maps.google.com/?q=Koh%20Samui" && mapsOpenLink("", 1, 2) === "https://maps.google.com/?q=1,2" && mapsOpenLink("") === "");
+
+// Location: separate current location (Stage 1)
+const st = parseSettings({ current_location_lat: 9.5, current_location_lng: "bad" });
+t("settings: current location fields parse and fall back safely", st.current_location_lat === 9.5 && st.current_location_lng === null && st.current_map_query === "");
+const loc = SECTION_BY_TYPE.location;
+const mapOpt = loc.fields.find((f) => f.key === "map_location");
+t("location: map defaults to the primary base (old sections unchanged)", loc.defaults.map_location === "primary" && mapOpt?.type === "select" && mapOpt.options[0].value === "primary");
+
+// Image section (Stage 1)
+const img = SECTION_BY_TYPE.image;
+const first = (k: string) => { const f = img.fields.find((x) => x.key === k); return f && f.type === "select" ? f.options[0].value : undefined; };
+t("image: existing sections open in the viewer by default", first("on_click") === "zoom");
+t("image: existing sections keep their original shape", first("aspect") === "original" && imageAspectRatio(undefined) === undefined && imageAspectRatio("original") === undefined);
+t("image: shapes map to CSS ratios", imageAspectRatio("16:9") === "16 / 9" && imageAspectRatio("3:4") === "3 / 4" && imageAspectRatio("x") === undefined);
+t("image: old size values still valid", ["narrow", "wide"].every((v) => img.fields.some((f) => f.key === "size" && f.type === "select" && f.options.some((o) => o.value === v))));
 
 // Skills heading ids
 const cats = ["Web Development", "AI & Tools", "Web-Development"];

@@ -3,6 +3,7 @@
  * from `fields`, and the public site picks a renderer by `type`.
  * Adding a section type = add it here + add a renderer in components/blocks.
  */
+import { googleMapsEmbedUrl } from "./maps";
 
 /** Show a field only when another (select) field has one of these values. */
 export type ShowIf = { key: string; equals: string[] };
@@ -320,8 +321,20 @@ export const SECTION_DEFS: SectionDef[] = [
     fields: [
       { key: "heading", label: "Heading", type: "text", max: 120 },
       { key: "show_map", label: "Show map", type: "boolean" },
+      {
+        key: "map_location",
+        label: "Map shows",
+        type: "select",
+        help: "Locations and coordinates are set in Settings. A map only appears for a location that has coordinates.",
+        // "primary" stays first: sections saved before this option existed keep showing the main base.
+        options: [
+          { value: "primary", label: "Main base (primary location)" },
+          { value: "current", label: "Current location" },
+          { value: "both", label: "Both, side by side" },
+        ],
+      },
     ],
-    defaults: { show_map: true },
+    defaults: { show_map: true, map_location: "primary" },
   },
   {
     type: "embed",
@@ -330,7 +343,7 @@ export const SECTION_DEFS: SectionDef[] = [
     fields: [
       { key: "heading", label: "Heading", type: "text", max: 120 },
       { key: "intro", label: "Introduction", type: "textarea", max: 400 },
-      { key: "url", label: "Embed or share URL", type: "url" },
+      { key: "url", label: "Embed or share URL", type: "url", help: "YouTube, Book Creator, or any full Google Maps link (place, search or Share → Embed a map). Short maps.app.goo.gl links can't be embedded." },
       { key: "title", label: "Accessible title", type: "text", max: 120 },
       {
         key: "size",
@@ -384,21 +397,49 @@ export const SECTION_DEFS: SectionDef[] = [
   {
     type: "image",
     name: "Image",
-    description: "A single image with an optional caption.",
+    description: "A single image with an optional caption. Visitors can click it to see it full size.",
     fields: [
       { key: "media_id", label: "Image", type: "media" },
+      { key: "alt", label: "Alternative text (optional)", type: "text", max: 200, help: "Leave empty to use the alt text from the media library." },
       { key: "caption", label: "Caption", type: "text", max: 200 },
       {
         key: "size",
-        label: "Size",
+        label: "Width",
         type: "select",
         options: [
           { value: "narrow", label: "Reading width" },
-          { value: "wide", label: "Wide" },
+          { value: "medium", label: "Medium" },
+          { value: "wide", label: "Wide (page width)" },
         ],
       },
+      {
+        key: "aspect",
+        label: "Shape",
+        type: "select",
+        help: "Original never crops. The other shapes fill the frame and crop the edges; the full picture still opens when clicked.",
+        // "original" stays first: images saved before this option existed are not cropped.
+        options: [
+          { value: "original", label: "Original shape" },
+          { value: "16:9", label: "Widescreen 16:9" },
+          { value: "4:3", label: "Standard 4:3" },
+          { value: "1:1", label: "Square 1:1" },
+          { value: "3:4", label: "Portrait 3:4" },
+        ],
+      },
+      {
+        key: "on_click",
+        label: "When clicked",
+        type: "select",
+        // "zoom" first: existing image sections become clickable without re-saving.
+        options: [
+          { value: "zoom", label: "Open full size (image viewer)" },
+          { value: "link", label: "Go to a link" },
+          { value: "none", label: "Nothing" },
+        ],
+      },
+      { key: "link_url", label: "Link", type: "url", showIf: { key: "on_click", equals: ["link"] } },
     ],
-    defaults: { size: "wide" },
+    defaults: { size: "wide", aspect: "original", on_click: "zoom" },
   },
 ];
 
@@ -413,6 +454,11 @@ export const SECTION_BY_TYPE = Object.fromEntries(SECTION_DEFS.map((d) => [d.typ
 export const EMBED_SANDBOX = "allow-scripts allow-same-origin allow-forms allow-popups allow-popups-to-escape-sandbox allow-presentation";
 
 /** CSS aspect-ratio for the Embed section's "size" option; null = fixed pixel height. */
+/** CSS aspect-ratio for an image "Shape" option, or undefined for the picture's own shape. */
+export function imageAspectRatio(aspect: unknown): string | undefined {
+  return ({ "16:9": "16 / 9", "4:3": "4 / 3", "1:1": "1 / 1", "3:4": "3 / 4" } as Record<string, string>)[String(aspect)];
+}
+
 export function embedAspectRatio(size: unknown): string | null {
   return size === "16:9" ? "16 / 9" : size === "4:3" ? "4 / 3" : size === "1:1" ? "1 / 1" : null;
 }
@@ -431,6 +477,6 @@ export function toEmbedUrl(raw: string): string | null {
     return id && /^[\w-]{6,20}$/.test(id) ? `https://www.youtube-nocookie.com/embed/${id}` : null;
   }
   if (host === "read.bookcreator.com") return u.toString();
-  if (host === "google.com" && u.pathname.startsWith("/maps/embed")) return u.toString();
-  return null;
+  // Any ordinary Google Maps link (embed, place, search or coordinates) becomes an embeddable frame.
+  return googleMapsEmbedUrl(raw);
 }

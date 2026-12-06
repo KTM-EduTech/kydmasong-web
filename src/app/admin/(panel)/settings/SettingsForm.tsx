@@ -105,7 +105,16 @@ export function SettingsForm({ initial }: { initial: SiteSettings }) {
             </Field>
           </div>
           <TextInput label="Google Maps search name" value={s.map_query} onChange={(v) => set("map_query", v)} help="Used for the 'Open in Maps' link." />
-          <TextInput label="Current location" value={s.current_location_label} onChange={(v) => set("current_location_label", v)} max={120} />
+          <TextInput label="Current location" value={s.current_location_label} onChange={(v) => set("current_location_label", v)} max={120} help="Shown separately as 'Currently in'. Leave empty to hide it." />
+          <div className="grid grid-cols-2 gap-4">
+            <Field label="Current location latitude">
+              <input className={inputCls} value={s.current_location_lat ?? ""} onChange={(e) => set("current_location_lat", num(e.target.value))} inputMode="decimal" />
+            </Field>
+            <Field label="Current location longitude">
+              <input className={inputCls} value={s.current_location_lng ?? ""} onChange={(e) => set("current_location_lng", num(e.target.value))} inputMode="decimal" />
+            </Field>
+          </div>
+          <TextInput label="Current location: Google Maps search name" value={s.current_map_query} onChange={(v) => set("current_map_query", v)} help="Optional. Used for its 'Open in Maps' link." />
           <TextInput label="Availability statement" value={s.availability} onChange={(v) => set("availability", v)} max={200} />
           <StringList label="Contact form enquiry types" value={s.enquiry_types} onChange={(v) => set("enquiry_types", v)} />
           <TextInput label="Privacy Policy URL" value={s.privacy_policy_url} onChange={(v) => set("privacy_policy_url", v)} help="Linked from the contact form's consent tick box." />

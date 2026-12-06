@@ -369,3 +369,125 @@ body {
   to { opacity: 1; transform: none; }
 }
 @media (prefers-reduced-motion: reduce) { .kyd-modal[open] { animation: none; } }
+
+/* Any modal dialog (hero pop-ups, image viewer, admin dialogs) stops the page behind it scrolling. */
+html:has(dialog[open]:modal) { overflow: hidden; }
+
+/* Clickable images (Lightbox.tsx) */
+.kyd-zoom {
+  position: relative;
+  display: block;
+  width: 100%;
+  padding: 0;
+  border: 0;
+  background: none;
+  cursor: zoom-in;
+  overflow: hidden;
+  text-align: inherit;
+}
+.kyd-zoom:focus-visible { outline: 3px solid var(--color-gold); outline-offset: 3px; }
+.kyd-zoom img { transition: transform 0.4s ease; }
+.kyd-zoom:hover img { transform: scale(1.02); }
+.kyd-zoom-hint {
+  position: absolute;
+  right: 12px;
+  bottom: 12px;
+  display: grid;
+  place-items: center;
+  width: 36px;
+  height: 36px;
+  border-radius: 999px;
+  background: color-mix(in srgb, var(--color-navy) 85%, transparent);
+  color: #fff;
+  opacity: 0;
+  transition: opacity 0.2s ease;
+  pointer-events: none;
+}
+.kyd-zoom:hover .kyd-zoom-hint,
+.kyd-zoom:focus-visible .kyd-zoom-hint { opacity: 1; }
+@media (hover: none) { .kyd-zoom-hint { opacity: 0.9; } }
+
+/* Image viewer */
+.kyd-lightbox {
+  width: 100vw;
+  max-width: 100vw;
+  height: 100dvh;
+  max-height: 100dvh;
+  margin: 0;
+  padding: 0;
+  border: 0;
+  /* The dark layer is on the viewer itself (not only ::backdrop) so text contrast is measurable. */
+  background: rgb(10 11 30 / 0.94);
+  color: #fff;
+  overflow: hidden;
+}
+.kyd-lightbox::backdrop { background: rgb(10 11 30 / 0.4); }
+.kyd-lightbox[open] { animation: kyd-fade 0.2s ease; }
+@keyframes kyd-fade { from { opacity: 0; } to { opacity: 1; } }
+.kyd-lightbox-stage {
+  display: grid;
+  place-items: center;
+  width: 100%;
+  height: 100%;
+  padding: 64px 16px 24px;
+}
+@media (min-width: 768px) { .kyd-lightbox-stage { padding: 56px 88px 32px; } }
+.kyd-lightbox-figure {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 12px;
+  max-width: 100%;
+  max-height: 100%;
+  margin: 0;
+}
+.kyd-lightbox-figure img {
+  display: block;
+  max-width: 100%;
+  max-height: calc(100dvh - 140px);
+  width: auto;
+  height: auto;
+  object-fit: contain;
+  border-radius: 12px;
+}
+.kyd-lightbox-figure figcaption {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 4px 16px;
+  max-width: 60ch;
+  font-size: 0.9rem;
+  text-align: center;
+  color: rgb(255 255 255 / 0.85);
+}
+.kyd-lightbox-count { color: rgb(255 255 255 / 0.6); }
+.kyd-lightbox-btn {
+  position: absolute;
+  display: grid;
+  place-items: center;
+  width: 44px;
+  height: 44px;
+  border: 0;
+  border-radius: 999px;
+  background: rgb(255 255 255 / 0.12);
+  color: #fff;
+  cursor: pointer;
+  transition: background 0.2s ease;
+}
+.kyd-lightbox-btn:hover { background: rgb(255 255 255 / 0.22); }
+.kyd-lightbox-btn:focus-visible { outline: 3px solid var(--color-gold); outline-offset: 2px; }
+.kyd-lightbox-close { top: 12px; right: 12px; }
+.kyd-lightbox-prev,
+.kyd-lightbox-next { top: 50%; transform: translateY(-50%); }
+.kyd-lightbox-prev { left: 12px; }
+.kyd-lightbox-next { right: 12px; }
+@media (max-width: 767px) {
+  .kyd-lightbox-prev,
+  .kyd-lightbox-next { top: auto; bottom: 16px; transform: none; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .kyd-lightbox[open] { animation: none; }
+  .kyd-zoom img { transition: none; }
+  .kyd-zoom:hover img { transform: none; }
+}
+
