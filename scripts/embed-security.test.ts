@@ -1,6 +1,9 @@
 // Run: npm run test:embed   (no network: DNS answers and HTTP responses are simulated)
 import { analyseFrameHeaders, filterAllow, normaliseDomain, parseEmbedUrl, readSnippet, resolveEmbed, sandboxFor } from "../src/lib/embeds";
 import { checkEmbeddable, isPublicAddress, type CheckDeps } from "../src/lib/embed-check";
+import { FRAME_ALLOWED_HOSTS, frameSrcDirective, isFrameAllowedHost } from "../src/lib/frame-hosts";
+import { parseSettings } from "../src/lib/settings";
+import { readFileSync } from "node:fs";
 
 let fail = 0;
 let count = 0;
@@ -10,7 +13,7 @@ function t(name: string, pass: boolean, detail = "") {
   console.log(`${pass ? "PASS" : "FAIL"}  ${name}${detail && !pass ? `  → ${detail}` : ""}`);
 }
 const H = (h: Record<string, string>) => ({ get: (n: string) => h[n.toLowerCase()] ?? null });
-const APPROVED = ["sites.google.com", "docs.google.com", "www.youtube-nocookie.com", "example.org"];
+const APPROVED = ["sites.google.com", "docs.google.com", "www.youtube-nocookie.com"];
 const OUR = "www.kydmasong.net";
 
 (async () => {
@@ -19,7 +22,7 @@ const OUR = "www.kydmasong.net";
   t("domain: wildcard refused", normaliseDomain("*.google.com") === null);
   t("domain: IP address refused", normaliseDomain("10.0.0.1") === null);
   t("domain: localhost and .local refused", normaliseDomain("localhost") === null && normaliseDomain("printer.local") === null);
-  t("domain: URL with port refused", normaliseDomain("https://example.org:8443") === null);
+  t("domain: URL with port refused", normaliseDomain("https://docs.google.com:8443") === null);
   t("domain: garbage refused", normaliseDomain("not a host") === null && normaliseDomain("") === null);
 
   /* ---- URL rules ---- */
@@ -34,7 +37,7 @@ const OUR = "www.kydmasong.net";
   t("url: custom port refused", p("https://sites.google.com:8443/") === "port");
   t("url: host not on the list refused", p("https://evil.example.com/") === "not-approved");
   t("url: look-alike host refused", p("https://sites.google.com.evil.com/") === "not-approved");
-  t("url: subdomain of approved host not implied", p("https://x.example.org/") === "not-approved");
+  t("url: subdomain of approved host not implied", p("https://x.docs.google.com/") === "not-approved");
   t("url: IP literal refused", p("https://127.0.0.1/") !== "ok" && p("https://[::1]/") !== "ok");
 
   /* ---- address classification (SSRF) ---- */
@@ -42,7 +45,7 @@ const OUR = "www.kydmasong.net";
     t(`ssrf: ${ip} is not public`, !isPublicAddress(ip));
   }
   for (const ip of ["8.8.8.8", "142.250.72.14", "2607:f8b0:4005:80b::200e", "2606:4700::1111"]) t(`ssrf: ${ip} is public`, isPublicAddress(ip));
-  t("ssrf: not an IP at all", !isPublicAddress("example.org"));
+  t("ssrf: not an IP at all", !isPublicAddress("docs.google.com"));
 
   /* ---- frame headers ---- */
   const v = (h: Record<string, string>) => analyseFrameHeaders(H(h), OUR).status;
@@ -92,6 +95,18 @@ const OUR = "www.kydmasong.net";
   const r6 = resolveEmbed("website_embed", { url: "https://sites.google.com/x" }, []);
   t("render: host removed from the list → link card", r6.kind === "link");
 
+  /* ---- security allowlist (frame-hosts.ts) ---- */
+  const dir = frameSrcDirective();
+  t("csp: frame-src lists exact https hosts, no wildcard", !/frame-src[^;]*\bhttps:(\s|$)/.test(dir) && !dir.includes("*") && dir.split(" ").slice(1).every((x) => /^https:\/\/[a-z0-9.-]+$/.test(x)), dir);
+  t("csp: frame-src covers every trusted host", FRAME_ALLOWED_HOSTS.every((h) => dir.includes(`https://${h}`)));
+  t("csp: hosts the existing Embed section and maps need are present", ["www.google.com", "www.youtube-nocookie.com", "www.youtube.com", "read.bookcreator.com"].every(isFrameAllowedHost));
+  const cfg = readFileSync(new URL("../next.config.ts", import.meta.url), "utf8");
+  t("csp: next.config builds frame-src from the allowlist", cfg.includes("frameSrcDirective()") && !/"frame-src https:"/.test(cfg));
+  const outside = resolveEmbed("website_embed", { url: "https://evil.example.com/page" }, [...APPROVED, "evil.example.com"]);
+  t("render: approved in Settings but not allowlisted → link card, no frame", outside.kind === "link");
+  t("settings: hosts outside the allowlist are dropped", JSON.stringify(parseSettings({ embed_domains: ["sites.google.com", "evil.example.com"] }).embed_domains) === JSON.stringify(["sites.google.com"]));
+  t("settings: defaults are exactly the allowlist", JSON.stringify(parseSettings({}).embed_domains) === JSON.stringify([...FRAME_ALLOWED_HOSTS]));
+
   /* ---- server check: SSRF and redirects (simulated network) ---- */
   type Res = { status: number; headers: ReturnType<typeof H>; location: string | null };
   const script = (steps: Res[]): CheckDeps["request"] => {
@@ -104,33 +119,33 @@ const OUR = "www.kydmasong.net";
   let called = false;
   const spy: CheckDeps = { ourHost: OUR, request: (async () => { called = true; return res(200); }) as unknown as CheckDeps["request"] };
   t("check: unapproved host never contacted", (await checkEmbeddable("https://169.254.169.254/latest/meta-data", APPROVED, spy)).status === "unavailable" && !called);
-  t("check: http never contacted", (await checkEmbeddable("http://example.org/", APPROVED, spy)).status === "unavailable" && !called);
+  t("check: http never contacted", (await checkEmbeddable("http://docs.google.com/", APPROVED, spy)).status === "unavailable" && !called);
 
   // Real connection code with a fake DNS answer: a private address must be refused before any connection.
-  const rebinding = await checkEmbeddable("https://example.org/", APPROVED, { ourHost: OUR, lookup: (_h, cb) => cb(null, [{ address: "10.0.0.5", family: 4 }]) });
+  const rebinding = await checkEmbeddable("https://docs.google.com/", APPROVED, { ourHost: OUR, lookup: (_h, cb) => cb(null, [{ address: "10.0.0.5", family: 4 }]) });
   t("check: approved host resolving to a private address refused", rebinding.status === "unavailable" && /private/.test(rebinding.reason), rebinding.reason);
-  const mixed = await checkEmbeddable("https://example.org/", APPROVED, { ourHost: OUR, lookup: (_h, cb) => cb(null, [{ address: "93.184.216.34", family: 4 }, { address: "127.0.0.1", family: 4 }]) });
+  const mixed = await checkEmbeddable("https://docs.google.com/", APPROVED, { ourHost: OUR, lookup: (_h, cb) => cb(null, [{ address: "93.184.216.34", family: 4 }, { address: "127.0.0.1", family: 4 }]) });
   t("check: any private address among answers refused", mixed.status === "unavailable", mixed.reason);
-  const mapped = await checkEmbeddable("https://example.org/", APPROVED, { ourHost: OUR, lookup: (_h, cb) => cb(null, [{ address: "::ffff:169.254.169.254", family: 6 }]) });
+  const mapped = await checkEmbeddable("https://docs.google.com/", APPROVED, { ourHost: OUR, lookup: (_h, cb) => cb(null, [{ address: "::ffff:169.254.169.254", family: 6 }]) });
   t("check: IPv4-mapped metadata address refused", mapped.status === "unavailable", mapped.reason);
 
-  t("check: embeddable page", (await checkEmbeddable("https://example.org/", APPROVED, deps([res(200)]))).status === "embeddable");
-  t("check: X-Frame-Options page blocked", (await checkEmbeddable("https://example.org/", APPROVED, deps([res(200, { "x-frame-options": "SAMEORIGIN" })]))).status === "blocked");
+  t("check: embeddable page", (await checkEmbeddable("https://docs.google.com/", APPROVED, deps([res(200)]))).status === "embeddable");
+  t("check: X-Frame-Options page blocked", (await checkEmbeddable("https://docs.google.com/", APPROVED, deps([res(200, { "x-frame-options": "SAMEORIGIN" })]))).status === "blocked");
   t("check: redirect within approved host followed", (await checkEmbeddable("https://sites.google.com/view/x", APPROVED, deps([res(302, { location: "/view/x/home" }), res(200)]))).status === "embeddable");
-  const offList = await checkEmbeddable("https://example.org/", APPROVED, deps([res(302, { location: "https://evil.example.com/" })]));
+  const offList = await checkEmbeddable("https://docs.google.com/", APPROVED, deps([res(302, { location: "https://evil.example.com/" })]));
   t("check: redirect to unapproved host not followed", offList.status === "unknown" && /evil\.example\.com/.test(offList.reason));
-  t("check: redirect to http not followed", (await checkEmbeddable("https://example.org/", APPROVED, deps([res(301, { location: "http://example.org/" })]))).status === "unknown");
-  t("check: redirect to internal IP not followed", (await checkEmbeddable("https://example.org/", APPROVED, deps([res(302, { location: "https://127.0.0.1/admin" })]))).status === "unknown");
+  t("check: redirect to http not followed", (await checkEmbeddable("https://docs.google.com/", APPROVED, deps([res(301, { location: "http://docs.google.com/" })]))).status === "unknown");
+  t("check: redirect to internal IP not followed", (await checkEmbeddable("https://docs.google.com/", APPROVED, deps([res(302, { location: "https://127.0.0.1/admin" })]))).status === "unknown");
   t("check: Google sign-in redirect reported", (await checkEmbeddable("https://sites.google.com/view/private", APPROVED, deps([res(302, { location: "https://accounts.google.com/ServiceLogin?continue=x" })]))).status === "sign-in");
-  t("check: redirect loop stops", (await checkEmbeddable("https://example.org/", APPROVED, deps([res(302, { location: "/again" })]))).reason === "Too many redirects.");
-  t("check: 403 reported as needing access", (await checkEmbeddable("https://example.org/", APPROVED, deps([res(403)]))).status === "sign-in");
-  t("check: 404 reported as unavailable", (await checkEmbeddable("https://example.org/", APPROVED, deps([res(404)]))).status === "unavailable");
+  t("check: redirect loop stops", (await checkEmbeddable("https://docs.google.com/", APPROVED, deps([res(302, { location: "/again" })]))).reason === "Too many redirects.");
+  t("check: 403 reported as needing access", (await checkEmbeddable("https://docs.google.com/", APPROVED, deps([res(403)]))).status === "sign-in");
+  t("check: 404 reported as unavailable", (await checkEmbeddable("https://docs.google.com/", APPROVED, deps([res(404)]))).status === "unavailable");
   const slow: CheckDeps = {
     ourHost: OUR,
     timeoutMs: 50,
     request: ((_u: URL, _l: unknown, signal: AbortSignal) => new Promise((_r, reject) => signal.addEventListener("abort", () => reject(new Error("aborted"))))) as unknown as CheckDeps["request"],
   };
-  t("check: slow website times out", /too long/.test((await checkEmbeddable("https://example.org/", APPROVED, slow)).reason));
+  t("check: slow website times out", /too long/.test((await checkEmbeddable("https://docs.google.com/", APPROVED, slow)).reason));
 
   console.log(`\n${count - fail}/${count} passed`);
   process.exit(fail ? 1 : 0);

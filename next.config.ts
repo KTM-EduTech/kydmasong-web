@@ -1,3 +1,4 @@
+import { frameSrcDirective } from "./src/lib/frame-hosts";
 import type { NextConfig } from "next";
 
 const supabaseHost = (() => {
@@ -16,11 +17,8 @@ const csp = [
   "img-src 'self' data: blob: https:",
   "font-src 'self' data:",
   `connect-src 'self' https://${supabaseHost} wss://${supabaseHost}`,
-  // Frames: any https site at the browser level. Which sites are actually framed is decided by the approved list
-  // in Settings → Embedded websites, enforced by the app when rendering (src/lib/embeds.ts), because a static
-  // header cannot follow a list that administrators edit. http:, data:, blob: and javascript: frames stay blocked.
-  // See docs/DEPLOYMENT.md, "Embedded websites".
-  "frame-src https:",
+  // Frames: only the trusted hosts in src/lib/frame-hosts.ts (Settings can switch them on or off, never add others).
+  frameSrcDirective(),
   "frame-ancestors 'self'",
   "base-uri 'self'",
   "form-action 'self'",

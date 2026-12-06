@@ -2,7 +2,7 @@
 import { useRouter } from "next/navigation";
 import { useState } from "react";
 import { Plus, Save, Trash2, X } from "@/components/icons";
-import { DEFAULT_EMBED_DOMAINS, MAX_EMBED_DOMAINS, normaliseDomain } from "@/lib/embeds";
+import { DEFAULT_EMBED_DOMAINS, MAX_EMBED_DOMAINS, normaliseDomain, FRAME_ALLOWED_HOSTS, NOT_ALLOWLISTED_MESSAGE, isFrameAllowedHost } from "@/lib/embeds";
 import { saveSettings } from "@/app/admin/actions/site";
 import type { SiteSettings } from "@/lib/settings";
 import { MediaPickerModal } from "@/components/admin/MediaPicker";
@@ -167,6 +167,7 @@ function DomainList({ value, onChange }: { value: string[]; onChange: (v: string
     if (!draft.trim()) return;
     const host = normaliseDomain(draft);
     if (!host) return setError("Enter a host name such as sites.google.com. Wildcards (*), IP addresses and local names are not accepted.");
+    if (!isFrameAllowedHost(host)) return setError(`${host} ${NOT_ALLOWLISTED_MESSAGE} Allowed: ${FRAME_ALLOWED_HOSTS.join(", ")}.`);
     if (value.includes(host)) return setError(`${host} is already on the list.`);
     if (value.length >= MAX_EMBED_DOMAINS) return setError(`The list can hold up to ${MAX_EMBED_DOMAINS} hosts.`);
     onChange([...value, host]);
@@ -203,6 +204,7 @@ function DomainList({ value, onChange }: { value: string[]; onChange: (v: string
             }
           }}
           placeholder="e.g. sites.google.com or a full https:// address"
+          title={`Allowed: ${FRAME_ALLOWED_HOSTS.join(", ")}`}
           aria-label="Add an approved host"
           aria-invalid={Boolean(error)}
           aria-describedby={error ? "embed-domain-error" : undefined}

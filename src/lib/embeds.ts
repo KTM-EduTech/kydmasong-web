@@ -4,23 +4,21 @@
  *
  * Security model (see docs/DEPLOYMENT.md, "Embedded websites"):
  *  - Only hosts on the approved list (Settings → Embedded websites) are ever framed. The list holds exact host
- *    names; wildcards are not accepted.
+ *    names; wildcards are not accepted. It can only contain hosts from FRAME_ALLOWED_HOSTS (frame-hosts.ts), the
+ *    same list that builds the site's Content-Security-Policy, so the browser enforces it too.
  *  - Only https addresses, without user names, passwords or custom ports.
  *  - Every frame is sandboxed. Top-level navigation of this site is never allowed.
  *  - Embed code is never inserted as HTML: only the iframe's address and a filtered set of attributes are kept.
  */
 
-/** Approved by default (Settings can add or remove hosts). */
-export const DEFAULT_EMBED_DOMAINS = [
-  "sites.google.com",
-  "docs.google.com",
-  "drive.google.com",
-  "calendar.google.com",
-  "www.google.com",
-  "www.youtube-nocookie.com",
-  "www.youtube.com",
-  "read.bookcreator.com",
-];
+import { FRAME_ALLOWED_HOSTS, isFrameAllowedHost } from "./frame-hosts";
+export { FRAME_ALLOWED_HOSTS, isFrameAllowedHost };
+
+/** Approved by default: every trusted host (Settings can switch any of them off). */
+export const DEFAULT_EMBED_DOMAINS: string[] = [...FRAME_ALLOWED_HOSTS];
+
+export const NOT_ALLOWLISTED_MESSAGE =
+  "isn't one of the websites this site's security settings allow in frames. Adding a new website needs a reviewed code change (src/lib/frame-hosts.ts).";
 
 export const MAX_EMBED_DOMAINS = 50;
 
@@ -62,7 +60,8 @@ export function parseEmbedUrl(raw: string, approved: string[]): { ok: true; url:
   if (u.port && u.port !== "443") return { ok: false, problem: "port" };
   const host = normaliseDomain(u.hostname);
   if (!host) return { ok: false, problem: "invalid" };
-  if (!approved.includes(host)) return { ok: false, problem: "not-approved", host };
+  // Both lists must agree: the Settings list (switched on) and the security allowlist (frame-hosts.ts).
+  if (!approved.includes(host) || !isFrameAllowedHost(host)) return { ok: false, problem: "not-approved", host };
   return { ok: true, url: u };
 }
 

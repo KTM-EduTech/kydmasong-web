@@ -153,17 +153,19 @@ and *Embed code* (paste an `<iframe>` snippet). The older *Embed* section (YouTu
 is unchanged.
 
 **Approved list.** Only hosts listed in *Settings → Embedded websites* are ever shown in a frame. Entries are exact
-host names (`sites.google.com`); wildcards, IP addresses, local names and custom ports are refused. Removing a host
-immediately turns its embeds into an "Open in a new tab" card. The list is stored with the other site settings
-(`site_settings.data.embed_domains`); until settings are saved once, the recommended defaults in
-`src/lib/embeds.ts` apply.
+host names (`sites.google.com`), and they must also be on the security allowlist below; anything else is refused
+when added and dropped when settings are read. Removing a host immediately turns its embeds into an "Open in a new
+tab" card. The list is stored with the other site settings (`site_settings.data.embed_domains`); until settings are
+saved once, all allowlisted hosts are approved.
 
-**Security-rule change (reviewed in PR, December 2026).** The site's Content-Security-Policy `frame-src` changed
-from a fixed list of four hosts to `https:`. A static header cannot follow a list that administrators edit, so the
-approved list is enforced by the application instead: every frame's address is re-validated against the list
-when the page is rendered (`resolveEmbed` in `src/lib/embeds.ts`). Frames from `http:`, `data:`, `blob:` and
-`javascript:` remain blocked by the browser. Nothing else in the policy changed; `frame-ancestors 'self'` and
-`X-Frame-Options: SAMEORIGIN` still stop other sites from framing kydmasong.net.
+**Security allowlist (reviewed in PR #7, December 2026).** `src/lib/frame-hosts.ts` holds the only hosts this site
+may ever frame: `www.google.com` (Maps), `sites.google.com`, `docs.google.com`, `drive.google.com`,
+`calendar.google.com`, `www.youtube-nocookie.com`, `www.youtube.com` and `read.bookcreator.com`. The
+Content-Security-Policy `frame-src` is built from this list, so the browser refuses any other site even if the
+application were wrong; the application also re-checks both lists when rendering (`resolveEmbed`). Adding a host
+is a deliberate code change: edit `frame-hosts.ts`, run `npm run test:embed`, and review it in a pull request.
+An earlier draft of PR #7 used `frame-src https:`; it was replaced by this allowlist before merging.
+`frame-ancestors 'self'` and `X-Frame-Options: SAMEORIGIN` still stop other sites from framing kydmasong.net.
 
 **Frame restrictions.**
 - `sandbox` on every frame. *Standard*: `allow-scripts allow-same-origin allow-forms allow-popups

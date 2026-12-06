@@ -1,5 +1,5 @@
 import { z } from "zod";
-import { DEFAULT_EMBED_DOMAINS, MAX_EMBED_DOMAINS, normaliseDomain } from "./embeds";
+import { DEFAULT_EMBED_DOMAINS, MAX_EMBED_DOMAINS, isFrameAllowedHost, normaliseDomain } from "./embeds";
 
 const url = z.string().trim().url().or(z.literal(""));
 
@@ -42,9 +42,11 @@ export const settingsSchema = z.object({
   enquiry_types: z.array(z.string().trim().min(1).max(60)).min(1).max(12).default(["General enquiry"]),
   privacy_policy_url: z.string().trim().max(300).default(""),
   /** Hosts that Website embed and Embed code sections may show (exact host names, no wildcards). */
+  // Hosts outside the security allowlist (frame-hosts.ts) are dropped, not saved: they could never be shown.
   embed_domains: z
     .array(z.string().refine((d) => normaliseDomain(d) === d, "Enter a host name such as sites.google.com"))
     .max(MAX_EMBED_DOMAINS)
+    .transform((list) => list.filter((d) => isFrameAllowedHost(d)))
     .default(DEFAULT_EMBED_DOMAINS),
 });
 
