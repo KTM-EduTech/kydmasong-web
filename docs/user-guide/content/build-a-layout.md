@@ -61,7 +61,8 @@ again to bring them back.
 | Video or embed | A YouTube video, a Book Creator book or a Google Maps link |
 | Map | Your main base or current location from **Settings**, or any full Google Maps link |
 | Checklist | Short points with a tick, arrow or dot |
-| Card | A boxed item with an optional picture, a title, text and a link |
+| Code | Code shown as text to read and copy, with an optional file name and line numbers. It is never run |
+| Card | A boxed item with an optional picture, a title, formatted text and a link |
 | Quote | A short quotation with an optional source |
 | Number | A large figure with a label, such as *10+ years*. Only use figures you can stand behind |
 | Spacer or divider | Extra space, optionally with a line |
