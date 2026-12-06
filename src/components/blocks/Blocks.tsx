@@ -851,7 +851,7 @@ function ImageBlock({ d, media }: { d: D; media: MediaMap }) {
           {item ? (
             <Lightbox items={[item]} thumbs={[thumb]} itemClassName="rounded-[1.75rem]" showCaptions />
           ) : (
-            <figure>
+            <figure style={media[id].width ? { maxWidth: media[id].width!, marginInline: "auto" } : undefined}>
               {href ? (
                 <Link href={href} className="block overflow-hidden rounded-[1.75rem]" {...(isExternal(href) ? { target: "_blank", rel: "noopener noreferrer" } : {})}>
                   {thumb}

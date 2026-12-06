@@ -62,7 +62,8 @@ export function Lightbox({ items, thumbs, className, itemClassName, showCaptions
     <>
       <div className={className}>
         {thumbs.map((thumb, i) => (
-          <figure key={i} className="min-w-0">
+          // Never enlarge a picture beyond its own size (that is what makes small images look blurry).
+          <figure key={i} className="min-w-0" style={items[i].width ? { maxWidth: items[i].width!, marginInline: "auto" } : undefined}>
             <button
               type="button"
               className={`kyd-zoom ${itemClassName ?? ""}`}
