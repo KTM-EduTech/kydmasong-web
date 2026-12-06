@@ -54,6 +54,9 @@ import {
   faLocationArrow,
   faLocationDot,
   faMagnifyingGlass,
+  faPaste,
+  faClipboard,
+  faPalette,
   faMagnifyingGlassPlus,
   faMinus,
   faMoon,
@@ -157,6 +160,9 @@ export const CheckCircle2 = make(faCircleCheck, "CheckCircle2");
 export const AlertTriangle = make(faTriangleExclamation, "AlertTriangle");
 export const Search = make(faMagnifyingGlass, "Search");
 export const ZoomIn = make(faMagnifyingGlassPlus, "ZoomIn");
+export const ClipboardCopy = make(faClipboard, "ClipboardCopy");
+export const ClipboardPaste = make(faPaste, "ClipboardPaste");
+export const Palette = make(faPalette, "Palette");
 export const Save = make(faFloppyDisk, "Save");
 export const Pencil = make(faPen, "Pencil");
 export const Trash2 = make(faTrashCan, "Trash2");

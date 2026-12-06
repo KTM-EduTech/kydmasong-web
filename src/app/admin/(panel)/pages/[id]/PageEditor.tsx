@@ -2,10 +2,11 @@
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useMemo, useState } from "react";
-import { ArrowLeft, ChevronDown, ChevronRight, Copy, Eye, EyeOff, Flag, Plus, Save, Trash2 } from "@/components/icons";
+import { ArrowLeft, ChevronDown, ChevronRight, ClipboardCopy, ClipboardPaste, Copy, Eye, EyeOff, Flag, Palette, Plus, Save, Search, Trash2 } from "@/components/icons";
 import clsx from "clsx";
 import { savePage } from "@/app/admin/actions/pages";
-import { SECTION_BY_TYPE, SECTION_DEFS } from "@/lib/sections";
+import { SECTION_BY_TYPE, SECTION_CATEGORIES, SECTION_DEFS, type SectionDef } from "@/lib/sections";
+import { STYLE_FIELDS, parseStyle } from "@/lib/section-style";
 import type { Page, Section } from "@/lib/types";
 import { AutoForm } from "@/components/admin/AutoForm";
 import { MediaField } from "@/components/admin/MediaPicker";
@@ -14,6 +15,21 @@ import { Button, Card, Modal, Select, StatusBadge, TextArea, TextInput, Toggle, 
 
 type EditSection = Omit<Section, "page_id" | "position"> & { key: string };
 const newKey = () => Math.random().toString(36).slice(2);
+
+/**
+ * Section clipboard: "Copy" stores one section in this browser so it can be pasted into any page.
+ * Only the section's type and content are kept (no ids); nothing leaves the browser until you save.
+ */
+const CLIP_KEY = "ktm-cms-section-clipboard";
+type Clip = { type: string; label: string | null; data: Record<string, unknown>; copiedAt: string };
+function readClip(): Clip | null {
+  try {
+    const c = JSON.parse(localStorage.getItem(CLIP_KEY) ?? "null") as Clip | null;
+    return c && typeof c.type === "string" && c.type in SECTION_BY_TYPE && c.data && typeof c.data === "object" ? c : null;
+  } catch {
+    return null;
+  }
+}
 
 export function PageEditor({ page, sections, mediaUrls: initialUrls }: { page: Page; sections: Section[]; mediaUrls: Record<string, string> }) {
   const router = useRouter();
@@ -24,6 +40,9 @@ export function PageEditor({ page, sections, mediaUrls: initialUrls }: { page: P
   const [items, setItems] = useState<EditSection[]>(sections.map((s) => ({ ...s, key: s.id })));
   const [open, setOpen] = useState<string | null>(null);
   const [adding, setAdding] = useState(false);
+  const [styling, setStyling] = useState<string | null>(null);
+  const [pickerQuery, setPickerQuery] = useState("");
+  const [clip, setClip] = useState<Clip | null>(null);
   const [saving, setSaving] = useState(false);
   const [dirty, setDirty] = useState(false);
   const [mediaUrls] = useState(initialUrls);
@@ -86,6 +105,13 @@ export function PageEditor({ page, sections, mediaUrls: initialUrls }: { page: P
   };
 
   const sortedDefs = useMemo(() => [...SECTION_DEFS].sort((a, b) => a.name.localeCompare(b.name)), []);
+  const addSection = (d: SectionDef) => {
+    const key = newKey();
+    setItems((xs) => [...xs, { key, id: `new-${key}`, type: d.type, label: null, data: structuredClone(d.defaults), visible: true, needs_review: false, review_note: null }]);
+    setOpen(key);
+    setAdding(false);
+    setDirty(true);
+  };
 
   return (
     <div>
@@ -187,6 +213,23 @@ export function PageEditor({ page, sections, mediaUrls: initialUrls }: { page: P
                       <Copy size={16} />
                     </button>
                     <button
+                      className="rounded-lg p-2 hover:bg-bg-alt"
+                      aria-label="Copy section to paste on another page"
+                      title="Copy to paste on another page"
+                      onClick={() => {
+                        try {
+                          const c: Clip = { type: s.type, label: s.label, data: structuredClone(s.data as Record<string, unknown>), copiedAt: new Date().toISOString() };
+                          localStorage.setItem(CLIP_KEY, JSON.stringify(c));
+                          setClip(c);
+                          toast("ok", "Section copied. Open any page and choose Add section → Paste.");
+                        } catch {
+                          toast("error", "This browser blocked copying. Use Duplicate on the same page instead.");
+                        }
+                      }}
+                    >
+                      <ClipboardCopy size={16} />
+                    </button>
+                    <button
                       className="rounded-lg p-2 text-red-700 hover:bg-red-50"
                       aria-label="Delete section"
                       title="Delete"
@@ -203,6 +246,42 @@ export function PageEditor({ page, sections, mediaUrls: initialUrls }: { page: P
                     <div className="space-y-5 border-t border-line p-5">
                       <p className="text-sm text-muted">{def.description}</p>
                       <AutoForm fields={def.fields} value={s.data as Record<string, unknown>} onChange={(v) => updSection(s.key, { data: v })} mediaUrls={mediaUrls} />
+                      <div className="rounded-xl border border-line">
+                        <button
+                          type="button"
+                          className="flex w-full items-center gap-2 px-4 py-3 text-left text-sm font-semibold"
+                          aria-expanded={styling === s.key}
+                          onClick={() => setStyling(styling === s.key ? null : s.key)}
+                        >
+                          {styling === s.key ? <ChevronDown size={15} /> : <ChevronRight size={15} />}
+                          <Palette size={15} /> Appearance
+                          <span className="font-normal text-muted">
+                            {parseStyle((s.data as Record<string, unknown>).style) ? "· customised" : "· as designed"}
+                          </span>
+                        </button>
+                        {styling === s.key && (
+                          <div className="space-y-4 border-t border-line p-4">
+                            <p className="text-sm text-muted">Background, spacing, width and alignment for this section. &ldquo;As designed&rdquo; keeps the standard look.</p>
+                            <AutoForm
+                              fields={STYLE_FIELDS}
+                              value={((s.data as Record<string, unknown>).style as Record<string, unknown>) ?? {}}
+                              onChange={(v) => updSection(s.key, { data: { ...(s.data as Record<string, unknown>), style: v } })}
+                              mediaUrls={mediaUrls}
+                            />
+                            <Button
+                              variant="secondary"
+                              size="sm"
+                              onClick={() => {
+                                const { style: _drop, ...rest } = s.data as Record<string, unknown>;
+                                void _drop;
+                                updSection(s.key, { data: rest });
+                              }}
+                            >
+                              Reset to as designed
+                            </Button>
+                          </div>
+                        )}
+                      </div>
                       <div className="space-y-3 rounded-xl bg-bg-alt/60 p-4">
                         <TextInput label="Admin label (optional, not shown on the site)" value={s.label ?? ""} onChange={(v) => updSection(s.key, { label: v || null })} max={80} />
                         <Toggle label="Flag for review" checked={s.needs_review} onChange={(v) => updSection(s.key, { needs_review: v })} help="Shows this section in 'Needs your review' on the dashboard." />
@@ -214,7 +293,14 @@ export function PageEditor({ page, sections, mediaUrls: initialUrls }: { page: P
               );
             }}
           />
-          <Button variant="secondary" onClick={() => setAdding(true)}>
+          <Button
+            variant="secondary"
+            onClick={() => {
+              setClip(readClip());
+              setPickerQuery("");
+              setAdding(true);
+            }}
+          >
             <Plus size={16} /> Add section
           </Button>
         </div>
@@ -258,28 +344,70 @@ export function PageEditor({ page, sections, mediaUrls: initialUrls }: { page: P
       )}
 
       <Modal open={adding} onClose={() => setAdding(false)} title="Add a section" wide>
-        <ul className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
-          {sortedDefs.map((d) => (
-            <li key={d.type}>
-              <button
-                className="h-full w-full rounded-xl border border-line p-4 text-left transition hover:border-navy hover:bg-bg-alt"
+        <div className="space-y-6">
+          <div className="flex flex-wrap items-center gap-3">
+            <label className="relative min-w-[14rem] flex-1">
+              <span className="sr-only">Search section types</span>
+              <Search size={15} className="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 text-muted" />
+              <input
+                type="search"
+                value={pickerQuery}
+                onChange={(e) => setPickerQuery(e.target.value)}
+                placeholder="Search, e.g. image, map, columns"
+                className="w-full rounded-lg border border-line bg-surface py-2.5 pl-9 pr-3 text-sm"
+              />
+            </label>
+            {clip && (
+              <Button
+                variant="secondary"
                 onClick={() => {
                   const key = newKey();
-                  setItems((xs) => [...xs, { key, id: `new-${key}`, type: d.type, label: null, data: structuredClone(d.defaults), visible: true, needs_review: false, review_note: null }]);
+                  setItems((xs) => [...xs, { key, id: `new-${key}`, type: clip.type, label: clip.label, data: structuredClone(clip.data), visible: true, needs_review: false, review_note: null }]);
                   setOpen(key);
                   setAdding(false);
                   setDirty(true);
                 }}
               >
-                <span className="flex items-center gap-2 font-semibold">
-                  {d.type === "stats" || d.type === "testimonials" ? <Flag size={14} className="text-orange-600" /> : null}
-                  {d.name}
-                </span>
-                <span className="mt-1 block text-sm text-muted">{d.description}</span>
-              </button>
-            </li>
-          ))}
-        </ul>
+                <ClipboardPaste size={15} /> Paste copied {SECTION_BY_TYPE[clip.type]?.name ?? "section"}
+              </Button>
+            )}
+          </div>
+          {SECTION_CATEGORIES.map((group) => {
+            const q = pickerQuery.trim().toLowerCase();
+            const defs = sortedDefs.filter((d) => (d.category ?? "text") === group.id && (!q || `${d.name} ${d.description} ${d.type}`.toLowerCase().includes(q)));
+            if (!defs.length) return null;
+            return (
+              <section key={group.id} aria-labelledby={`add-${group.id}`}>
+                <h3 id={`add-${group.id}`} className="mb-1 text-sm font-semibold uppercase tracking-wider text-muted">
+                  {group.title}
+                </h3>
+                {group.hint && <p className="mb-3 text-sm text-muted">{group.hint}</p>}
+                <ul className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
+                  {defs.map((d) => (
+                    <li key={d.type}>
+                      <button
+                        className={clsx(
+                          "h-full w-full rounded-xl border p-4 text-left transition hover:border-navy hover:bg-bg-alt",
+                          d.category === "layout" ? "border-navy/40 bg-gold/10" : "border-line",
+                        )}
+                        onClick={() => addSection(d)}
+                      >
+                        <span className="flex items-center gap-2 font-semibold">
+                          {d.type === "stats" || d.type === "testimonials" ? <Flag size={14} className="text-orange-600" /> : null}
+                          {d.name}
+                        </span>
+                        <span className="mt-1 block text-sm text-muted">{d.description}</span>
+                      </button>
+                    </li>
+                  ))}
+                </ul>
+              </section>
+            );
+          })}
+          {pickerQuery.trim() && !SECTION_DEFS.some((d) => `${d.name} ${d.description} ${d.type}`.toLowerCase().includes(pickerQuery.trim().toLowerCase())) && (
+            <p className="text-sm text-muted">No section matches &ldquo;{pickerQuery}&rdquo;. Tip: a Layout section can hold images, text, videos, maps, buttons and cards in columns.</p>
+          )}
+        </div>
       </Modal>
     </div>
   );

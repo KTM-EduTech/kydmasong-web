@@ -4,6 +4,11 @@ import { sanitize, isAllowedRichTextFrame, renderRichText } from "../src/lib/ric
 import { EMBED_SANDBOX, SECTION_BY_TYPE, embedAspectRatio, imageAspectRatio, toEmbedUrl } from "../src/lib/sections";
 import { googleMapsEmbedUrl, isShortMapLink, mapsEmbedForCoords, mapsOpenLink } from "../src/lib/maps";
 import { parseSettings } from "../src/lib/settings";
+import { STYLE_FIELDS, cleanAnchor, parseStyle } from "../src/lib/section-style";
+import { BLOCK_DEFS, LAYOUT_PRESETS, MAX_BLOCKS_PER_COLUMN, cleanBlocks, layoutPreset } from "../src/lib/blocks";
+import { SECTION_CATEGORIES, SECTION_DEFS } from "../src/lib/sections";
+import { validateSections } from "../src/lib/section-validate";
+import { collectMediaIds } from "../src/lib/media";
 import { skillsHeadingId } from "../src/components/blocks/SkillsFilter";
 
 let fail = 0;
@@ -95,6 +100,41 @@ t("image: existing sections open in the viewer by default", first("on_click") ==
 t("image: existing sections keep their original shape", first("aspect") === "original" && imageAspectRatio(undefined) === undefined && imageAspectRatio("original") === undefined);
 t("image: shapes map to CSS ratios", imageAspectRatio("16:9") === "16 / 9" && imageAspectRatio("3:4") === "3 / 4" && imageAspectRatio("x") === undefined);
 t("image: old size values still valid", ["narrow", "wide"].every((v) => img.fields.some((f) => f.key === "size" && f.type === "select" && f.options.some((o) => o.value === v))));
+
+// Stage 2: appearance settings on every section
+t("style: missing or empty style changes nothing (old content renders as before)", parseStyle(undefined) === null && parseStyle({}) === null && parseStyle({ background: "default", space_top: "default", width: "default", align: "default", show_on: "all" }) === null);
+t("style: unknown values ignored", parseStyle({ background: "url(javascript:x)", width: "999px", space_top: "huge" }) === null);
+t("style: valid values read", JSON.stringify(parseStyle({ background: "navy", space_top: "lg", width: "narrow", align: "center", show_on: "mobile" })) === JSON.stringify({ background: "navy", backgroundImage: null, overlay: "strong", spaceTop: "lg", spaceBottom: null, width: "narrow", align: "center", showOn: "mobile", anchor: null }));
+t("style: image background without an image falls back to navy", parseStyle({ background: "image" })?.background === "navy");
+t("style: image background keeps its image id", parseStyle({ background: "image", background_image_id: "abc" })?.backgroundImage === "abc");
+t("style: every select's first option is 'as designed'", STYLE_FIELDS.filter((f) => f.type === "select" && f.key !== "overlay").every((f) => f.type === "select" && ["default", "all"].includes(f.options[0].value)));
+t("anchor: cleaned to a safe id", cleanAnchor(" Our Pricing! ") === "our-pricing" && cleanAnchor("\"><script>") === "script" && cleanAnchor("123") === null && cleanAnchor("") === null && cleanAnchor(5) === null);
+
+const BG = "11111111-1111-4111-8111-111111111111", BLK = "22222222-2222-4222-8222-222222222222";
+t("media: background image and block images are loaded with the page", (() => { const ids = collectMediaIds([{ style: { background: "image", background_image_id: BG } }, { col1: [{ kind: "image", media_id: BLK }] }]); return ids.has(BG) && ids.has(BLK); })());
+t("style: every media field ends in _id (so pages load it)", STYLE_FIELDS.filter((f) => f.type === "media").every((f) => f.key.endsWith("_id")) && BLOCK_DEFS.every((b) => b.fields.filter((f) => f.type === "media").every((f) => f.key.endsWith("_id") || f.key === "media_id")));
+
+// Stage 2: layout section and blocks
+t("sections: every type has a picker category", SECTION_DEFS.every((d) => SECTION_CATEGORIES.some((c) => c.id === d.category)), SECTION_DEFS.filter((d) => !d.category).map((d) => d.type).join());
+t("sections: the 21 existing types are all still registered", ["hero","page_header","intro_split","rich_text","marquee","timeline","featured_projects","projects_grid","services_list","skills","experience","cards","quote","stats","testimonials","cta","contact_form","location","embed","link_groups","image"].every((x) => x in SECTION_BY_TYPE));
+t("layout: registered with default columns", SECTION_BY_TYPE.layout?.defaults.columns === "1-1");
+t("layout: unknown preset falls back to two columns", layoutPreset("9-9").cols === 2 && layoutPreset(undefined).cols === 2 && layoutPreset("1-1-1-1").cols === 4);
+t("layout: presets are 1-4 columns of safe CSS", Object.values(LAYOUT_PRESETS).every((p) => p.cols >= 1 && p.cols <= 4 && /^[a-z0-9(),. ]+$/.test(p.template)));
+const lf = SECTION_BY_TYPE.layout.fields;
+const shownFor = (key: string, preset: string) => { const f = lf.find((x) => x.key === key)!; return !f.showIf || f.showIf.equals.includes(preset); };
+t("layout: editor shows exactly as many columns as the preset", Object.entries(LAYOUT_PRESETS).every(([k, p]) => ["col1","col2","col3","col4"].filter((c) => shownFor(c, k)).length === p.cols));
+t("blocks: unknown kinds and junk removed", cleanBlocks([{ kind: "text" }, { kind: "script" }, null, "x", [1], { kind: "heading", text: "Hi" }]).length === 2 && cleanBlocks("nope").length === 0);
+t("blocks: capped per column", cleanBlocks(Array.from({ length: 50 }, () => ({ kind: "spacer" }))).length === MAX_BLOCKS_PER_COLUMN);
+t("blocks: no block accepts raw HTML or code", BLOCK_DEFS.every((b) => b.fields.every((f) => !/html|script|code/i.test(f.key))));
+t("blocks: default layout content uses known kinds", ["col1", "col2"].every((c) => cleanBlocks(SECTION_BY_TYPE.layout.defaults[c]).length === (SECTION_BY_TYPE.layout.defaults[c] as unknown[]).length));
+
+// Stage 2: save-time validation
+t("validate: ordinary sections pass", validateSections(SECTION_DEFS.map((d) => ({ type: d.type, data: structuredClone(d.defaults) }))) === null);
+t("validate: duplicate anchors refused", (validateSections([{ type: "rich_text", data: { style: { anchor: "a" } } }, { type: "image", data: { style: { anchor: "A" } } }]) ?? "").includes("unique"));
+t("validate: unknown block kind refused", (validateSections([{ type: "layout", data: { col1: [{ kind: "evil" }] } }]) ?? "").includes("recognise"));
+t("validate: too many blocks refused", (validateSections([{ type: "layout", data: { col1: Array.from({ length: 21 }, () => ({ kind: "spacer" })) } }]) ?? "").includes("more than"));
+t("validate: oversized section refused", (validateSections([{ type: "rich_text", data: { x: "a".repeat(160_000) } }]) ?? "").includes("too large"));
+t("validate: malformed style refused", (validateSections([{ type: "rich_text", data: { style: "red" } }]) ?? "").includes("appearance"));
 
 // Skills heading ids
 const cats = ["Web Development", "AI & Tools", "Web-Development"];
