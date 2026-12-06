@@ -44,8 +44,9 @@ system and affect every page.
 | Setting | Notes |
 |---|---|
 | Public email | Shown on the site, and used for the "email me directly" fallback on the contact form |
-| Main base (primary location), Current location | Shown in *Location and availability* sections |
-| Map latitude, Map longitude, Google Maps search name | Position of the map |
+| Main base (primary location), Current location | Shown in *Location and availability* sections as *Based in* and *Currently in*. Leave *Current location* empty to hide it |
+| Map latitude, Map longitude, Google Maps search name | Position of the main base's map, and the search used by **Open in Maps** |
+| Current location latitude, Current location longitude, Current location: Google Maps search name | Position of the current location's map. A map only appears for a location that has both coordinates |
 | Availability statement | Short text about your availability |
 | Contact form enquiry types | The options in the form's *Enquiry type* list |
 | Privacy Policy URL | Linked from the contact form's consent box |

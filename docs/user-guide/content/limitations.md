@@ -19,6 +19,8 @@ are expected.
 | Password reset by email is not offered on the sign-in page | Use the backup administrator account to regain access |
 | The connection-based contact-form limit is per server instance | The per-email limit in the database still applies |
 | Embeds are limited to Book Creator, YouTube and Google Maps | Link to other services instead |
+| A copied section can only be pasted in the same browser | Copy and paste on the same computer, or duplicate the page |
+| No shared templates of sections yet | Copy a section and paste it on another page, or duplicate a page |
 
 ## Planned, not yet available
 

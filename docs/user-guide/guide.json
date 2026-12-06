@@ -3,8 +3,8 @@
   "subtitle": "Getting Started Guide and User Documentation",
   "author": "KTM EduTech",
   "language": "en-GB",
-  "version": "1.0",
-  "appliesTo": "kydmasong.net content manager, release 8f07864 (30 November 2026)",
+  "version": "1.1",
+  "appliesTo": "kydmasong.net content manager, release 71366d4 (6 December 2026) and the reading-width fix",
   "parts": [
     {
       "id": "A",
@@ -16,7 +16,7 @@
       "id": "B",
       "title": "Tutorials",
       "icon": "graduation",
-      "chapters": ["edit-a-page", "create-a-page", "homepage-hero", "add-a-project", "media-library", "menus", "enquiries", "blog"]
+      "chapters": ["edit-a-page", "create-a-page", "build-a-layout", "homepage-hero", "add-a-project", "media-library", "menus", "enquiries", "blog"]
     },
     {
       "id": "C",

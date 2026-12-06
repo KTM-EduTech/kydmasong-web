@@ -136,6 +136,14 @@ t("validate: too many blocks refused", (validateSections([{ type: "layout", data
 t("validate: oversized section refused", (validateSections([{ type: "rich_text", data: { x: "a".repeat(160_000) } }]) ?? "").includes("too large"));
 t("validate: malformed style refused", (validateSections([{ type: "rich_text", data: { style: "red" } }]) ?? "").includes("appearance"));
 
+// Reading widths: .container-site must sit in the components layer so max-w-* utilities on the same element apply
+{
+  const css = require("node:fs").readFileSync(require("node:path").join(__dirname, "../src/app/globals.css"), "utf8") as string;
+  const layered = /@layer components\s*\{[\s\S]*?\.container-site\s*\{/.test(css);
+  const unlayered = css.replace(/@layer components\s*\{[\s\S]*?\n\}/g, "").match(/^\.container-site\s*\{/m);
+  t("css: .container-site is in @layer components (reading widths apply)", layered && !unlayered);
+}
+
 // Skills heading ids
 const cats = ["Web Development", "AI & Tools", "Web-Development"];
 const ids = cats.map((c) => skillsHeadingId(c, cats));

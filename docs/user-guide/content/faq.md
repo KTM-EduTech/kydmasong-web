@@ -19,7 +19,9 @@ No. Drafts are only visible to signed-in administrators through **Preview**.
 :::
 
 ::: {.details summary="Can I change the design, layout or fonts from the content manager?"}
-Only within the options provided – section types, the hero layout, the logo, theme default and brand colours.
+Within the options provided: section types, the Layout section's columns and blocks, each section's
+**Appearance** panel (background, spacing, width, alignment), the hero layout, the logo, theme default and brand
+colours. See [Build a layout with columns and blocks](#build-a-layout).
 Design changes beyond these are code changes made by a developer and published through GitHub and Netlify.
 :::
 
