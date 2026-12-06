@@ -137,15 +137,25 @@ body {
   background-size: 22px 22px;
 }
 
-/* Scroll reveal */
-.reveal {
+/* Scroll reveal. Content is only hidden when scripts run (.reveal-on, set in the root layout).
+   If the page never becomes interactive (data-reveal-ready missing), it appears after 3 s anyway. */
+.reveal-on .reveal {
   opacity: 0;
   transform: translateY(24px);
   transition: opacity 0.7s ease, transform 0.7s cubic-bezier(0.2, 0.7, 0.2, 1);
 }
-.reveal.is-visible {
+.reveal-on:not([data-reveal-ready]) .reveal:not(.is-visible) {
+  animation: reveal-failsafe 0.01s linear 3s forwards;
+}
+@keyframes reveal-failsafe {
+  to { opacity: 1; transform: none; }
+}
+.reveal-on .reveal.is-visible {
   opacity: 1;
   transform: none;
+}
+@media print {
+  .reveal-on .reveal { opacity: 1; transform: none; transition: none; animation: none; }
 }
 
 /* Marquee */
@@ -163,7 +173,7 @@ body {
 
 @media (prefers-reduced-motion: reduce) {
   html { scroll-behavior: auto; }
-  .reveal { opacity: 1; transform: none; transition: none; }
+  .reveal-on .reveal { opacity: 1; transform: none; transition: none; }
   .marquee-track { animation: none; }
   *, *::before, *::after { transition-duration: 0.01ms !important; animation-duration: 0.01ms !important; }
 }

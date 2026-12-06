@@ -1,12 +1,14 @@
 import Link from "next/link";
+import { unstable_rethrow } from "next/navigation";
 import { ArrowRight, ArrowUpRight, Mail, MapPin, Navigation, Plus, Quote } from "@/components/icons";
 import type { Section } from "@/lib/types";
 import { mediaUrl, type MediaMap } from "@/lib/media";
 import { plainToHtml, renderRichText } from "@/lib/richtext/render";
-import { toEmbedUrl } from "@/lib/sections";
-import { getExperiences, getProjects, getServices, getSettings, getSkills } from "@/lib/data";
+import { EMBED_SANDBOX, embedAspectRatio, toEmbedUrl } from "@/lib/sections";
+import { getExperiences, getProjects, getServices, getSettings, getSkills, isPreview } from "@/lib/data";
 import { Reveal } from "@/components/site/Reveal";
 import { MediaImage } from "./MediaImage";
+import { SectionBoundary } from "./SectionBoundary";
 import { ImageCompare } from "./ImageCompare";
 import { SkillsFilter } from "./SkillsFilter";
 import { ProjectsFilter } from "./ProjectsFilter";
@@ -282,7 +284,12 @@ function Timeline({ d }: { d: D }) {
     <section className="overflow-hidden py-20 md:py-28">
       <div className="container-site">
         <SectionHead d={d} />
-        <ol className="relative space-y-10 border-l-2 border-line pl-8 lg:flex lg:snap-x lg:snap-mandatory lg:gap-6 lg:space-y-0 lg:overflow-x-auto lg:border-l-0 lg:border-t-2 lg:pb-6 lg:pl-0 lg:pt-10">
+        {/* On desktop this list scrolls sideways: focusable and labelled so keyboard users can scroll it. */}
+        <ol
+          tabIndex={0}
+          aria-label={str(d, "heading") ? `${str(d, "heading")}: timeline` : "Timeline"}
+          className="relative space-y-10 border-l-2 border-line pl-8 focus-visible:outline-2 focus-visible:outline-offset-4 lg:flex lg:snap-x lg:snap-mandatory lg:gap-6 lg:space-y-0 lg:overflow-x-auto lg:border-l-0 lg:border-t-2 lg:pb-6 lg:pl-0 lg:pt-10"
+        >
           {items.map((it, i) => (
             <Reveal as="li" key={i} delay={i * 80} className="relative lg:w-[22rem] lg:shrink-0 lg:snap-start">
               <span
@@ -363,7 +370,9 @@ async function ProjectsGrid({ d }: { d: D }) {
     slug: p.slug,
     summary: p.summary,
     category: categories.find((c) => c.id === p.category_id)?.name ?? null,
-    cover: p.cover_id && media[p.cover_id] ? { src: mediaUrl(media[p.cover_id]), alt: media[p.cover_id].alt } : null,
+    cover: p.cover_id && media[p.cover_id]
+      ? { src: mediaUrl(media[p.cover_id]), alt: media[p.cover_id].alt, width: media[p.cover_id].width, height: media[p.cover_id].height }
+      : null,
   }));
   return (
     <section className="py-16 md:py-24">
@@ -709,7 +718,8 @@ async function Location({ d }: { d: D }) {
 /* ---------------------------------------------------------------- Embed */
 function Embed({ d }: { d: D }) {
   const src = toEmbedUrl(str(d, "url"));
-  const height = typeof d.height === "number" ? d.height : 720;
+  const height = typeof d.height === "number" ? Math.min(Math.max(d.height, 200), 1400) : 720;
+  const ratio = embedAspectRatio(d.size);
   return (
     <section className="py-16 md:py-24">
       <div className="container-site">
@@ -719,11 +729,12 @@ function Embed({ d }: { d: D }) {
             <iframe
               src={src}
               title={str(d, "title") || "Embedded content"}
-              className="w-full"
-              style={{ height }}
+              className={ratio ? "block w-full" : "block max-h-[85vh] w-full"}
+              style={ratio ? { aspectRatio: ratio } : { height }}
               loading="lazy"
               allow="fullscreen; encrypted-media"
               allowFullScreen
+              sandbox={EMBED_SANDBOX}
               referrerPolicy="strict-origin-when-cross-origin"
             />
           </div>
@@ -751,7 +762,7 @@ function LinkGroups({ d }: { d: D }) {
         <div className="grid gap-6 md:grid-cols-2 lg:grid-cols-3">
           {groups.map((g, gi) => (
             <Reveal key={gi} delay={gi * 80} className="rounded-[1.75rem] border border-line bg-surface p-7">
-              {g.title && <h2 className="h3 mb-5">{g.title}</h2>}
+              {g.title && <h3 className="h3 mb-5">{g.title}</h3>}
               <ul className="divide-y divide-line">
                 {(g.links ?? []).filter((l) => l.url && l.label).map((l) => (
                   <li key={l.url}>
@@ -795,37 +806,76 @@ function ImageBlock({ d, media }: { d: D; media: MediaMap }) {
 }
 
 /* ------------------------------------------------------------- Renderer */
-export function SectionRenderer({ sections, media }: { sections: Section[]; media: MediaMap }) {
+/**
+ * Renders a page's sections. Each section is isolated, so one faulty section cannot take the page down:
+ * - on the server (build, page regeneration, first visit): a section whose rendering throws is left
+ *   out and logged; admins in preview mode see a short notice in its place;
+ * - in the browser: SectionBoundary hides a section that fails after the page has loaded.
+ * Next.js's own signals (redirect, notFound) are passed through, not swallowed.
+ */
+export async function SectionRenderer({ sections, media }: { sections: Section[]; media: MediaMap }) {
+  const preview = await isPreview();
+  const rendered = await Promise.all(
+    sections.map(async (s, i) => {
+      try {
+        return await renderSection(s, i === 0, media);
+      } catch (err) {
+        unstable_rethrow(err);
+        console.error(`Section "${s.type}" (${s.id}) could not be rendered and was left out:`, err instanceof Error ? err.message : err);
+        return preview ? <SectionErrorNotice type={s.type} /> : null;
+      }
+    }),
+  );
   return (
     <>
-      {sections.map((s, i) => {
-        const d = (s.data ?? {}) as D;
-        const first = i === 0;
-        switch (s.type) {
-          case "hero": return <Hero key={s.id} id={s.id} d={d} media={media} first={first} />;
-          case "page_header": return <PageHeader key={s.id} d={d} media={media} first={first} />;
-          case "intro_split": return <IntroSplit key={s.id} d={d} media={media} />;
-          case "rich_text": return <RichTextBlock key={s.id} d={d} />;
-          case "marquee": return <Marquee key={s.id} d={d} />;
-          case "timeline": return <Timeline key={s.id} d={d} />;
-          case "featured_projects": return <FeaturedProjects key={s.id} d={d} />;
-          case "projects_grid": return <ProjectsGrid key={s.id} d={d} />;
-          case "services_list": return <ServicesList key={s.id} d={d} />;
-          case "skills": return <Skills key={s.id} d={d} />;
-          case "experience": return <ExperienceBlock key={s.id} d={d} />;
-          case "cards": return <Cards key={s.id} d={d} />;
-          case "quote": return <PullQuote key={s.id} d={d} />;
-          case "stats": return <Stats key={s.id} d={d} />;
-          case "testimonials": return <Testimonials key={s.id} d={d} />;
-          case "cta": return <Cta key={s.id} d={d} />;
-          case "contact_form": return <ContactBlock key={s.id} d={d} />;
-          case "location": return <Location key={s.id} d={d} />;
-          case "embed": return <Embed key={s.id} d={d} />;
-          case "link_groups": return <LinkGroups key={s.id} d={d} />;
-          case "image": return <ImageBlock key={s.id} d={d} media={media} />;
-          default: return null;
-        }
-      })}
+      {rendered.map((el, i) =>
+        el ? (
+          <SectionBoundary key={sections[i].id} type={sections[i].type}>
+            {el}
+          </SectionBoundary>
+        ) : null,
+      )}
     </>
   );
+}
+
+/** Preview only: marks where a section failed, so an admin can find and fix it. */
+function SectionErrorNotice({ type }: { type: string }) {
+  return (
+    <div className="container-site py-6">
+      <p role="note" className="rounded-xl border border-dashed border-line bg-bg-alt px-5 py-4 text-sm text-muted">
+        Preview only: a &ldquo;{type}&rdquo; section could not be shown and is hidden from visitors. Check its content in the editor.
+      </p>
+    </div>
+  );
+}
+
+async function renderSection(s: Section, first: boolean, media: MediaMap) {
+  const d = (s.data ?? {}) as D;
+  // Components are called as functions (they are plain server components) so that an error inside
+  // one, including in its data fetching, is caught by SectionRenderer instead of failing the page.
+  switch (s.type) {
+    case "hero": return await Hero({ id: s.id, d, media, first });
+    case "page_header": return await PageHeader({ d, media, first });
+    case "intro_split": return await IntroSplit({ d, media });
+    case "rich_text": return await RichTextBlock({ d });
+    case "marquee": return await Marquee({ d });
+    case "timeline": return await Timeline({ d });
+    case "featured_projects": return await FeaturedProjects({ d });
+    case "projects_grid": return await ProjectsGrid({ d });
+    case "services_list": return await ServicesList({ d });
+    case "skills": return await Skills({ d });
+    case "experience": return await ExperienceBlock({ d });
+    case "cards": return await Cards({ d });
+    case "quote": return await PullQuote({ d });
+    case "stats": return await Stats({ d });
+    case "testimonials": return await Testimonials({ d });
+    case "cta": return await Cta({ d });
+    case "contact_form": return await ContactBlock({ d });
+    case "location": return await Location({ d });
+    case "embed": return await Embed({ d });
+    case "link_groups": return await LinkGroups({ d });
+    case "image": return await ImageBlock({ d, media });
+    default: return null; // unknown or retired types render nothing
+  }
 }
