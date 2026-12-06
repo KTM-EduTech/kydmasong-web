@@ -122,7 +122,8 @@ Select **Reset to as designed** to remove all appearance changes from the sectio
 
 ::: note
 The copied section is kept only in the browser you copied it in. It is not shared with other people or other
-devices, and copying another section replaces it.
+devices, and copying another section replaces it. To reuse a section from any computer, save it as a
+template instead (see [Reuse sections and pages with templates](#templates)).
 :::
 
 ## Two examples

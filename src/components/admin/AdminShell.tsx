@@ -19,6 +19,7 @@ import {
   Settings,
   Sparkles,
   Tags,
+  Templates,
   UserCog,
   Wrench,
   X,
@@ -31,6 +32,7 @@ const NAV = [
   { href: "/admin", label: "Dashboard", icon: LayoutDashboard, exact: true },
   { group: "Content" },
   { href: "/admin/pages", label: "Pages", icon: FileText },
+  { href: "/admin/templates", label: "Templates", icon: Templates },
   { href: "/admin/projects", label: "Projects", icon: FolderKanban },
   { href: "/admin/experience", label: "Work experience", icon: Briefcase },
   { href: "/admin/skills", label: "Skills", icon: Sparkles },
@@ -82,7 +84,7 @@ export function AdminShell({
     <nav aria-label="Admin" className="space-y-0.5 p-3">
       {NAV.map((item, i) =>
         "group" in item ? (
-          <p key={i} className="px-3 pb-1 pt-5 text-[11px] font-semibold uppercase tracking-[0.14em] text-white/45">
+          <p key={i} className="px-3 pb-1 pt-5 text-[11px] font-semibold uppercase tracking-[0.14em] text-white/70">
             {item.group}
           </p>
         ) : (
