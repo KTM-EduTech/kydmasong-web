@@ -25,6 +25,7 @@ Rules that always apply:
 
 | Section | What it shows | Notes |
 |---|---|---|
+| Layout (columns and blocks) | One to four columns that you fill with headings, text, images, videos, maps, buttons, cards and more | See [Build a layout with columns and blocks](#build-a-layout) |
 | Hero | Large headline with buttons, optional pop-ups, and either two figure cards or a before/after slider | Used at the top of the homepage |
 | Page header | Title block for inner pages, with an optional image | New pages start with one |
 | Introduction with portrait | Text on one side and a portrait on the other | |
@@ -42,15 +43,18 @@ Rules that always apply:
 | Testimonials | Quotes from people | Only quotes with *Permission to publish obtained* ticked are shown |
 | Call to action | Bold panel with one button | |
 | Contact form | The enquiry form | Submissions appear under **Enquiries** |
-| Location and availability | Locations, availability, email and map | Content comes from **Settings → Contact & location** |
-| Embed | A YouTube, Book Creator or Google Maps link | The original embed section, unchanged |
+| Location and availability | Locations, availability, email and map | Content comes from **Settings → Contact & location**. **Map shows** chooses the main base, the current location, or both side by side |
+| Embed | A YouTube, Book Creator or Google Maps link | The original embed section. Any full Google Maps link works (a place, a search or *Share → Embed a map*); short *maps.app.goo.gl* links do not |
 | Website embed | Another website, from its address | Approved websites only. See [Embed a website](#embed-a-website) |
 | Embed code | An `<iframe>` embed code from another website | Only the iframe is used; scripts are removed |
 | Link groups | Grouped lists of links, such as resources and tools | |
-| Image | A single image with an optional caption | |
+| Image | A single image with an optional caption | Opens full size when clicked (can be changed to a link or nothing). Width: reading, medium or page width. Shape: original or cropped to 16:9, 4:3, 1:1 or 3:4 |
 
-In **Add a section**, sections are grouped into **Page sections** and **Embeds**. *Impact counters* and *Testimonials* are marked with a flag as a reminder that their
-content must be verified before they are shown.
+In **Add a section**, section types are grouped (*Flexible layouts*, *Headers and text*, *Images and media*,
+*Projects, services and experience*, *Contact and calls to action*, *Embeds*), and the search box filters them
+by name or description. *Website embed* and *Embed code* are in the *Embeds* group. *Impact counters* and
+*Testimonials* are marked with a flag as a reminder that their content must be verified before they are shown.
+If you copied a section on another page, **Paste copied …** appears at the top of the window.
 
 ### Settings every section has
 
@@ -58,6 +62,10 @@ content must be verified before they are shown.
 |---|---|
 | Admin label (optional, not shown on the site) | A name to help you recognise the section in the editor |
 | Flag for review / Review note | Lists the section under *Needs your review* on the dashboard |
+| Appearance | Background, spacing, width, alignment, screen sizes and an anchor name. See [Change how any section looks](#appearance) |
+
+The icons on each section's row: the eye shows or hides it, the copy icon duplicates it on the same page, the
+clipboard icon copies it so it can be pasted on another page, and the bin deletes it.
 
 ## Text field rules
 
@@ -89,5 +97,7 @@ scan the page and help screen readers and search engines understand it.
 - There is no version history or undo after saving. Copy important text somewhere safe before large edits, or
   try changes on a duplicated page.
 - Two people editing the same page at the same time can overwrite each other's changes. The last save wins.
+- Images open in the image viewer only from *Image* sections, Image blocks and project pages. Images inside rich
+  text do not open in the viewer.
 - Website embed and Embed code only show websites approved under **Settings → Embedded websites**, and some
   websites refuse to be shown inside others. Visitors then get an "Open in a new tab" card.

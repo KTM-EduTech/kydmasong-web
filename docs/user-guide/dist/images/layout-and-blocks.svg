@@ -1,0 +1,56 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 880 360" role="img" aria-labelledby="t d">
+  <title id="t">A Layout section holds columns; each column holds blocks</title>
+  <desc id="d">A Layout section with a heading and two equal columns. The left column holds an Image block. The right column holds a Heading block, a Text block and a Buttons block. Labels explain that the layout decides where things go and the blocks decide what goes there.</desc>
+  <style>
+    text { font-family: Poppins, "Segoe UI", Arial, sans-serif; fill: #232450; }
+    .title { font-size: 15px; font-weight: 700; }
+    .lbl { font-size: 13px; font-weight: 600; }
+    .sub { font-size: 11px; fill: #55577a; }
+    .section { fill: #ffffff; stroke: #232450; stroke-width: 2; }
+    .col { fill: #F5F5FA; stroke: #232450; stroke-width: 1.5; stroke-dasharray: 6 5; }
+    .block { fill: #ffffff; stroke: #232450; stroke-width: 1.5; }
+    .gold { fill: #FEDC69; stroke: #232450; stroke-width: 1.5; }
+    .note { fill: #232450; }
+    .notetext { fill: #ffffff; font-size: 12px; font-weight: 600; }
+  </style>
+  <rect x="0" y="0" width="880" height="360" rx="18" fill="#F5F5FA"/>
+
+  <!-- the section -->
+  <rect class="section" x="24" y="24" width="600" height="312" rx="16"/>
+  <text class="title" x="44" y="54">Layout section</text>
+  <text class="sub" x="44" y="72">Section heading and introduction (optional)</text>
+
+  <!-- column 1 -->
+  <rect class="col" x="44" y="88" width="270" height="228" rx="12"/>
+  <text class="sub" x="58" y="108">Column 1</text>
+  <rect class="block" x="58" y="118" width="242" height="184" rx="10"/>
+  <path d="M90 270 L150 200 L190 245 L220 215 L270 270 Z" fill="#FEDC69" stroke="#232450" stroke-width="1.5"/>
+  <circle cx="235" cy="165" r="16" fill="#FEDC69" stroke="#232450" stroke-width="1.5"/>
+  <text class="lbl" x="72" y="142">Image block</text>
+
+  <!-- column 2 -->
+  <rect class="col" x="334" y="88" width="270" height="228" rx="12"/>
+  <text class="sub" x="348" y="108">Column 2</text>
+  <rect class="block" x="348" y="118" width="242" height="50" rx="10"/>
+  <text class="lbl" x="362" y="148">Heading block</text>
+  <rect class="block" x="348" y="178" width="242" height="70" rx="10"/>
+  <text class="lbl" x="362" y="202">Text block</text>
+  <rect x="362" y="214" width="200" height="7" rx="3" fill="#D9D9E6"/>
+  <rect x="362" y="228" width="160" height="7" rx="3" fill="#D9D9E6"/>
+  <rect class="block" x="348" y="258" width="242" height="44" rx="10"/>
+  <rect class="gold" x="362" y="268" width="96" height="24" rx="12"/>
+  <text class="lbl" x="410" y="285" text-anchor="middle" style="font-size:11px">Button</text>
+  <text class="lbl" x="472" y="285" style="font-size:12px">Buttons block</text>
+
+  <!-- explanations -->
+  <rect class="note" x="648" y="88" width="208" height="96" rx="12"/>
+  <text class="notetext" x="664" y="114">The layout decides WHERE:</text>
+  <text class="notetext" x="664" y="136" style="font-weight:400">columns, widths, alignment,</text>
+  <text class="notetext" x="664" y="154" style="font-weight:400">spacing, stacking on phones</text>
+
+  <rect class="note" x="648" y="204" width="208" height="112" rx="12"/>
+  <text class="notetext" x="664" y="230">Blocks decide WHAT:</text>
+  <text class="notetext" x="664" y="252" style="font-weight:400">heading, text, image, video,</text>
+  <text class="notetext" x="664" y="270" style="font-weight:400">map, buttons, card, quote,</text>
+  <text class="notetext" x="664" y="288" style="font-weight:400">number, checklist, spacer</text>
+</svg>
