@@ -6,6 +6,8 @@ import { mediaUrl, type MediaMap } from "@/lib/media";
 import { plainToHtml, renderRichText } from "@/lib/richtext/render";
 import { EMBED_SANDBOX, embedAspectRatio, toEmbedUrl } from "@/lib/sections";
 import { mapsEmbedForCoords, mapsOpenLink } from "@/lib/maps";
+import { resolveEmbed } from "@/lib/embeds";
+import { EmbedView } from "./EmbedFrame";
 import { getExperiences, getProjects, getServices, getSettings, getSkills, isPreview } from "@/lib/data";
 import { Reveal } from "@/components/site/Reveal";
 import { MediaImage } from "./MediaImage";
@@ -714,6 +716,26 @@ async function Location({ d }: { d: D }) {
   );
 }
 
+/* ---------------------------------------------------------------- Website embed / Embed code */
+async function WebsiteEmbedBlock({ d, type }: { d: D; type: "website_embed" | "embed_code" }) {
+  const s = await getSettings();
+  const embed = resolveEmbed(type, d, s.embed_domains);
+  if (embed.kind === "empty") return null;
+  const width = embed.kind === "frame" ? embed.layout.width : "wide";
+  return (
+    <section className="py-16 md:py-24">
+      <div className={width === "full" ? "" : "container-site"}>
+        <div className={width === "full" ? "container-site" : ""}>
+          <SectionHead d={d} />
+        </div>
+        <div className={width === "reading" ? "mx-auto max-w-3xl" : width === "full" ? "px-0" : ""}>
+          <EmbedView embed={embed} />
+        </div>
+      </div>
+    </section>
+  );
+}
+
 /* ---------------------------------------------------------------- Embed */
 function Embed({ d }: { d: D }) {
   const src = toEmbedUrl(str(d, "url"));
@@ -897,6 +919,8 @@ async function renderSection(s: Section, first: boolean, media: MediaMap) {
     case "contact_form": return await ContactBlock({ d });
     case "location": return await Location({ d });
     case "embed": return await Embed({ d });
+    case "website_embed": return await WebsiteEmbedBlock({ d, type: "website_embed" });
+    case "embed_code": return await WebsiteEmbedBlock({ d, type: "embed_code" });
     case "link_groups": return await LinkGroups({ d });
     case "image": return await ImageBlock({ d, media });
     case "layout": return await LayoutSection({ d, media });

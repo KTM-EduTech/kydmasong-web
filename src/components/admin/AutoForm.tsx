@@ -4,6 +4,7 @@ import { ChevronDown, ChevronUp, Plus, Trash2 } from "@/components/icons";
 import type { Field } from "@/lib/sections";
 import type { Block } from "@/lib/blocks";
 import { BlocksField } from "./BlocksField";
+import { EmbedCodeField, EmbedUrlField } from "./EmbedFields";
 import { MediaField } from "./MediaPicker";
 import { RichTextEditor } from "./RichTextEditor";
 import { Button, Select, StringList, TextArea, TextInput, Toggle, Field as FieldWrap, inputCls } from "./ui";
@@ -24,7 +25,13 @@ export function AutoForm({ fields, value, onChange, mediaUrls }: { fields: Field
   return (
     <div className="space-y-4">
       {visible.map((f) => (
-        <FieldInput key={f.key} field={f} value={value[f.key]} onChange={(v) => set(f.key, v)} mediaUrls={mediaUrls} />
+        f.type === "embedUrl" ? (
+          <EmbedUrlField key={f.key} label={f.label} data={value} onPatch={(p) => onChange({ ...value, ...p })} />
+        ) : f.type === "embedCode" ? (
+          <EmbedCodeField key={f.key} label={f.label} data={value} onPatch={(p) => onChange({ ...value, ...p })} />
+        ) : (
+          <FieldInput key={f.key} field={f} value={value[f.key]} onChange={(v) => set(f.key, v)} mediaUrls={mediaUrls} />
+        )
       ))}
     </div>
   );
@@ -54,6 +61,9 @@ function FieldInput({ field: f, value, onChange, mediaUrls }: { field: Field; va
       return <ItemsField field={f} value={Array.isArray(value) ? (value as Data[]) : []} onChange={onChange} mediaUrls={mediaUrls} />;
     case "blocks":
       return <BlocksField label={f.label} help={f.help} value={Array.isArray(value) ? (value as Block[]) : []} onChange={onChange} mediaUrls={mediaUrls} />;
+    case "embedUrl":
+    case "embedCode":
+      return null; // rendered by AutoForm with access to the whole section
   }
 }
 
