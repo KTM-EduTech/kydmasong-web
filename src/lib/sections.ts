@@ -3,6 +3,8 @@
  * from `fields`, and the public site picks a renderer by `type`.
  * Adding a section type = add it here + add a renderer in components/blocks.
  */
+import { googleMapsEmbedUrl } from "./maps";
+import { layoutSectionFields } from "./blocks";
 
 /** Show a field only when another (select) field has one of these values. */
 export type ShowIf = { key: string; equals: string[] };
@@ -18,12 +20,26 @@ export type Field =
   | (Base & { type: "number"; min?: number; max?: number })
   | (Base & { type: "select"; options: { value: string; label: string }[] })
   | (Base & { type: "strings" })
-  | (Base & { type: "items"; fields: Field[]; itemLabel: string });
+  | (Base & { type: "items"; fields: Field[]; itemLabel: string })
+  /** A list of content blocks (Layout section columns). */
+  | (Base & { type: "blocks" });
+
+/** Groups in the "Add a section" picker. */
+export type SectionCategory = "layout" | "text" | "media" | "content" | "contact" | "embeds";
+export const SECTION_CATEGORIES: { id: SectionCategory; title: string; hint?: string }[] = [
+  { id: "layout", title: "Flexible layouts", hint: "Build your own arrangement: choose columns, then add headings, text, images, videos, buttons and more." },
+  { id: "text", title: "Headers and text" },
+  { id: "media", title: "Images and media" },
+  { id: "content", title: "Projects, services and experience", hint: "These show items you manage elsewhere in the CMS." },
+  { id: "contact", title: "Contact and calls to action" },
+  { id: "embeds", title: "Embeds" },
+];
 
 export type SectionDef = {
   type: string;
   name: string;
   description: string;
+  category?: SectionCategory;
   fields: Field[];
   defaults: Record<string, unknown>;
 };
@@ -35,7 +51,27 @@ const link = (prefix: string, label: string): Field[] => [
 
 export const SECTION_DEFS: SectionDef[] = [
   {
+    type: "layout",
+    category: "layout",
+    name: "Layout (columns and blocks)",
+    description: "Choose 1–4 columns and fill them with headings, text, images, videos, maps, buttons, cards and more.",
+    fields: layoutSectionFields(),
+    defaults: {
+      columns: "1-1",
+      valign: "center",
+      gap: "md",
+      stack: "md",
+      column_style: "plain",
+      col1: [
+        { kind: "heading", text: "New layout", size: "large" },
+        { kind: "text", body: null },
+      ],
+      col2: [{ kind: "image", aspect: "4:3", on_click: "zoom" }],
+    },
+  },
+  {
     type: "hero",
+    category: "text",
     name: "Hero",
     description: "Large headline with buttons, optional pop-ups, and either two figure cards (homepage design) or a before/after image slider.",
     fields: [
@@ -84,6 +120,7 @@ export const SECTION_DEFS: SectionDef[] = [
   },
   {
     type: "page_header",
+    category: "text",
     name: "Page header",
     description: "Title block for inner pages, with an optional image.",
     fields: [
@@ -97,6 +134,7 @@ export const SECTION_DEFS: SectionDef[] = [
   },
   {
     type: "intro_split",
+    category: "text",
     name: "Introduction with portrait",
     description: "Editorial block with text on one side and a portrait on the other.",
     fields: [
@@ -111,6 +149,7 @@ export const SECTION_DEFS: SectionDef[] = [
   },
   {
     type: "rich_text",
+    category: "text",
     name: "Rich text",
     description: "Free content: headings, lists, images, tables, videos, links.",
     fields: [
@@ -130,6 +169,7 @@ export const SECTION_DEFS: SectionDef[] = [
   },
   {
     type: "marquee",
+    category: "text",
     name: "Toolkit strip",
     description: "A slowly scrolling strip of names (tools, technologies).",
     fields: [
@@ -140,6 +180,7 @@ export const SECTION_DEFS: SectionDef[] = [
   },
   {
     type: "timeline",
+    category: "content",
     name: "Timeline",
     description: "Milestones in order. Horizontal on desktop, vertical on mobile.",
     fields: [
@@ -164,6 +205,7 @@ export const SECTION_DEFS: SectionDef[] = [
   },
   {
     type: "featured_projects",
+    category: "content",
     name: "Featured projects",
     description: "Bento grid of projects marked as featured.",
     fields: [
@@ -177,6 +219,7 @@ export const SECTION_DEFS: SectionDef[] = [
   },
   {
     type: "projects_grid",
+    category: "content",
     name: "All projects",
     description: "Every published project, filterable by category.",
     fields: [{ key: "heading", label: "Heading (optional)", type: "text", max: 120 }],
@@ -184,6 +227,7 @@ export const SECTION_DEFS: SectionDef[] = [
   },
   {
     type: "services_list",
+    category: "content",
     name: "Services",
     description: "Numbered list of services from the Services collection.",
     fields: [
@@ -197,6 +241,7 @@ export const SECTION_DEFS: SectionDef[] = [
   },
   {
     type: "skills",
+    category: "content",
     name: "Skills",
     description: "Skills grouped by category, with filter chips.",
     fields: [
@@ -207,6 +252,7 @@ export const SECTION_DEFS: SectionDef[] = [
   },
   {
     type: "experience",
+    category: "content",
     name: "Work experience",
     description: "Roles from the Work Experience collection, newest first.",
     fields: [{ key: "heading", label: "Heading (optional)", type: "text", max: 120 }],
@@ -214,6 +260,7 @@ export const SECTION_DEFS: SectionDef[] = [
   },
   {
     type: "cards",
+    category: "text",
     name: "Cards",
     description: "A set of short items with an optional number, title and text.",
     fields: [
@@ -235,6 +282,7 @@ export const SECTION_DEFS: SectionDef[] = [
   },
   {
     type: "quote",
+    category: "text",
     name: "Pull quote",
     description: "A large statement or mission quote.",
     fields: [
@@ -245,6 +293,7 @@ export const SECTION_DEFS: SectionDef[] = [
   },
   {
     type: "stats",
+    category: "text",
     name: "Impact counters",
     description: "Numbers in a navy band. Keep hidden until figures are verified.",
     fields: [
@@ -264,6 +313,7 @@ export const SECTION_DEFS: SectionDef[] = [
   },
   {
     type: "testimonials",
+    category: "text",
     name: "Testimonials",
     description: "Quotes from people. Publish only genuine quotes with permission.",
     fields: [
@@ -285,6 +335,7 @@ export const SECTION_DEFS: SectionDef[] = [
   },
   {
     type: "cta",
+    category: "contact",
     name: "Call to action",
     description: "Bold panel with one button.",
     fields: [
@@ -305,6 +356,7 @@ export const SECTION_DEFS: SectionDef[] = [
   },
   {
     type: "contact_form",
+    category: "contact",
     name: "Contact form",
     description: "The enquiry form. Submissions appear under Enquiries.",
     fields: [
@@ -315,22 +367,36 @@ export const SECTION_DEFS: SectionDef[] = [
   },
   {
     type: "location",
+    category: "contact",
     name: "Location and availability",
     description: "Locations, availability, email and map from Settings.",
     fields: [
       { key: "heading", label: "Heading", type: "text", max: 120 },
       { key: "show_map", label: "Show map", type: "boolean" },
+      {
+        key: "map_location",
+        label: "Map shows",
+        type: "select",
+        help: "Locations and coordinates are set in Settings. A map only appears for a location that has coordinates.",
+        // "primary" stays first: sections saved before this option existed keep showing the main base.
+        options: [
+          { value: "primary", label: "Main base (primary location)" },
+          { value: "current", label: "Current location" },
+          { value: "both", label: "Both, side by side" },
+        ],
+      },
     ],
-    defaults: { show_map: true },
+    defaults: { show_map: true, map_location: "primary" },
   },
   {
     type: "embed",
+    category: "embeds",
     name: "Embed",
     description: "Embed from an approved provider: Book Creator, YouTube, Google Maps.",
     fields: [
       { key: "heading", label: "Heading", type: "text", max: 120 },
       { key: "intro", label: "Introduction", type: "textarea", max: 400 },
-      { key: "url", label: "Embed or share URL", type: "url" },
+      { key: "url", label: "Embed or share URL", type: "url", help: "YouTube, Book Creator, or any full Google Maps link (place, search or Share → Embed a map). Short maps.app.goo.gl links can't be embedded." },
       { key: "title", label: "Accessible title", type: "text", max: 120 },
       {
         key: "size",
@@ -352,6 +418,7 @@ export const SECTION_DEFS: SectionDef[] = [
   },
   {
     type: "link_groups",
+    category: "text",
     name: "Link groups",
     description: "Grouped lists of links, e.g. resources and tools.",
     fields: [
@@ -383,22 +450,51 @@ export const SECTION_DEFS: SectionDef[] = [
   },
   {
     type: "image",
+    category: "media",
     name: "Image",
-    description: "A single image with an optional caption.",
+    description: "A single image with an optional caption. Visitors can click it to see it full size.",
     fields: [
       { key: "media_id", label: "Image", type: "media" },
+      { key: "alt", label: "Alternative text (optional)", type: "text", max: 200, help: "Leave empty to use the alt text from the media library." },
       { key: "caption", label: "Caption", type: "text", max: 200 },
       {
         key: "size",
-        label: "Size",
+        label: "Width",
         type: "select",
         options: [
           { value: "narrow", label: "Reading width" },
-          { value: "wide", label: "Wide" },
+          { value: "medium", label: "Medium" },
+          { value: "wide", label: "Wide (page width)" },
         ],
       },
+      {
+        key: "aspect",
+        label: "Shape",
+        type: "select",
+        help: "Original never crops. The other shapes fill the frame and crop the edges; the full picture still opens when clicked.",
+        // "original" stays first: images saved before this option existed are not cropped.
+        options: [
+          { value: "original", label: "Original shape" },
+          { value: "16:9", label: "Widescreen 16:9" },
+          { value: "4:3", label: "Standard 4:3" },
+          { value: "1:1", label: "Square 1:1" },
+          { value: "3:4", label: "Portrait 3:4" },
+        ],
+      },
+      {
+        key: "on_click",
+        label: "When clicked",
+        type: "select",
+        // "zoom" first: existing image sections become clickable without re-saving.
+        options: [
+          { value: "zoom", label: "Open full size (image viewer)" },
+          { value: "link", label: "Go to a link" },
+          { value: "none", label: "Nothing" },
+        ],
+      },
+      { key: "link_url", label: "Link", type: "url", showIf: { key: "on_click", equals: ["link"] } },
     ],
-    defaults: { size: "wide" },
+    defaults: { size: "wide", aspect: "original", on_click: "zoom" },
   },
 ];
 
@@ -413,6 +509,11 @@ export const SECTION_BY_TYPE = Object.fromEntries(SECTION_DEFS.map((d) => [d.typ
 export const EMBED_SANDBOX = "allow-scripts allow-same-origin allow-forms allow-popups allow-popups-to-escape-sandbox allow-presentation";
 
 /** CSS aspect-ratio for the Embed section's "size" option; null = fixed pixel height. */
+/** CSS aspect-ratio for an image "Shape" option, or undefined for the picture's own shape. */
+export function imageAspectRatio(aspect: unknown): string | undefined {
+  return ({ "16:9": "16 / 9", "4:3": "4 / 3", "1:1": "1 / 1", "3:4": "3 / 4" } as Record<string, string>)[String(aspect)];
+}
+
 export function embedAspectRatio(size: unknown): string | null {
   return size === "16:9" ? "16 / 9" : size === "4:3" ? "4 / 3" : size === "1:1" ? "1 / 1" : null;
 }
@@ -431,6 +532,6 @@ export function toEmbedUrl(raw: string): string | null {
     return id && /^[\w-]{6,20}$/.test(id) ? `https://www.youtube-nocookie.com/embed/${id}` : null;
   }
   if (host === "read.bookcreator.com") return u.toString();
-  if (host === "google.com" && u.pathname.startsWith("/maps/embed")) return u.toString();
-  return null;
+  // Any ordinary Google Maps link (embed, place, search or coordinates) becomes an embeddable frame.
+  return googleMapsEmbedUrl(raw);
 }

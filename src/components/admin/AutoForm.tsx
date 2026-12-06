@@ -1,6 +1,9 @@
 "use client";
+import { useId } from "react";
 import { ChevronDown, ChevronUp, Plus, Trash2 } from "@/components/icons";
 import type { Field } from "@/lib/sections";
+import type { Block } from "@/lib/blocks";
+import { BlocksField } from "./BlocksField";
 import { MediaField } from "./MediaPicker";
 import { RichTextEditor } from "./RichTextEditor";
 import { Button, Select, StringList, TextArea, TextInput, Toggle, Field as FieldWrap, inputCls } from "./ui";
@@ -42,25 +45,34 @@ function FieldInput({ field: f, value, onChange, mediaUrls }: { field: Field; va
     case "boolean":
       return <Toggle label={f.label} checked={Boolean(value)} onChange={onChange} help={f.help} />;
     case "number":
-      return (
-        <FieldWrap label={f.label} help={f.help}>
-          <input
-            type="number"
-            min={f.min}
-            max={f.max}
-            value={typeof value === "number" ? value : ""}
-            onChange={(e) => onChange(e.target.value === "" ? null : Number(e.target.value))}
-            className={inputCls}
-          />
-        </FieldWrap>
-      );
+      return <NumberInput field={f} value={value} onChange={onChange} />;
     case "select":
       return <Select label={f.label} value={(value as string) ?? f.options[0].value} onChange={onChange} options={f.options} help={f.help} />;
     case "strings":
       return <StringList label={f.label} value={Array.isArray(value) ? (value as string[]) : []} onChange={onChange} help={f.help} />;
     case "items":
       return <ItemsField field={f} value={Array.isArray(value) ? (value as Data[]) : []} onChange={onChange} mediaUrls={mediaUrls} />;
+    case "blocks":
+      return <BlocksField label={f.label} help={f.help} value={Array.isArray(value) ? (value as Block[]) : []} onChange={onChange} mediaUrls={mediaUrls} />;
   }
+}
+
+/** Number field with its label linked to the input (screen readers announce the label). */
+function NumberInput({ field: f, value, onChange }: { field: Extract<Field, { type: "number" }>; value: unknown; onChange: (v: unknown) => void }) {
+  const id = useId();
+  return (
+    <FieldWrap label={f.label} help={f.help} htmlFor={id}>
+      <input
+        id={id}
+        type="number"
+        min={f.min}
+        max={f.max}
+        value={typeof value === "number" ? value : ""}
+        onChange={(e) => onChange(e.target.value === "" ? null : Number(e.target.value))}
+        className={inputCls}
+      />
+    </FieldWrap>
+  );
 }
 
 function ItemsField({ field, value, onChange, mediaUrls }: { field: Extract<Field, { type: "items" }>; value: Data[]; onChange: (v: Data[]) => void; mediaUrls: Record<string, string> }) {

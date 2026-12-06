@@ -2,6 +2,7 @@
 import { z } from "zod";
 import { assertAdmin } from "@/lib/auth";
 import { SECTION_BY_TYPE } from "@/lib/sections";
+import { validateSections } from "@/lib/section-validate";
 import { dbError, logActivity, refreshSite, slugify, type ActionResult } from "@/lib/admin/util";
 
 const slugRe = /^[a-z0-9]+(-[a-z0-9]+)*(\/[a-z0-9]+(-[a-z0-9]+)*)*$/;
@@ -79,6 +80,8 @@ export async function savePage(
   }
   const sections = z.array(sectionSchema).max(60).safeParse(sectionsInput);
   if (!sections.success) return { ok: false, error: sections.error.issues[0].message };
+  const contentError = validateSections(sections.data);
+  if (contentError) return { ok: false, error: contentError };
 
   const { data: existing } = await ctx.supabase.from("pages").select("status, published_at, slug").eq("id", id).single();
   if (existing?.slug === "home" && page.data.slug !== "home") return { ok: false, error: "The homepage slug cannot be changed." };

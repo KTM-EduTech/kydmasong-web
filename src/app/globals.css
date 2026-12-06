@@ -369,3 +369,194 @@ body {
   to { opacity: 1; transform: none; }
 }
 @media (prefers-reduced-motion: reduce) { .kyd-modal[open] { animation: none; } }
+
+/* Any modal dialog (hero pop-ups, image viewer, admin dialogs) stops the page behind it scrolling. */
+html:has(dialog[open]:modal) { overflow: hidden; }
+
+/* Clickable images (Lightbox.tsx) */
+.kyd-zoom {
+  position: relative;
+  display: block;
+  width: 100%;
+  padding: 0;
+  border: 0;
+  background: none;
+  cursor: zoom-in;
+  overflow: hidden;
+  text-align: inherit;
+}
+.kyd-zoom:focus-visible { outline: 3px solid var(--color-gold); outline-offset: 3px; }
+.kyd-zoom img { transition: transform 0.4s ease; }
+.kyd-zoom:hover img { transform: scale(1.02); }
+.kyd-zoom-hint {
+  position: absolute;
+  right: 12px;
+  bottom: 12px;
+  display: grid;
+  place-items: center;
+  width: 36px;
+  height: 36px;
+  border-radius: 999px;
+  background: color-mix(in srgb, var(--color-navy) 85%, transparent);
+  color: #fff;
+  opacity: 0;
+  transition: opacity 0.2s ease;
+  pointer-events: none;
+}
+.kyd-zoom:hover .kyd-zoom-hint,
+.kyd-zoom:focus-visible .kyd-zoom-hint { opacity: 1; }
+@media (hover: none) { .kyd-zoom-hint { opacity: 0.9; } }
+
+/* Image viewer */
+.kyd-lightbox {
+  width: 100vw;
+  max-width: 100vw;
+  height: 100dvh;
+  max-height: 100dvh;
+  margin: 0;
+  padding: 0;
+  border: 0;
+  /* The dark layer is on the viewer itself (not only ::backdrop) so text contrast is measurable. */
+  background: rgb(10 11 30 / 0.94);
+  color: #fff;
+  overflow: hidden;
+}
+.kyd-lightbox::backdrop { background: rgb(10 11 30 / 0.4); }
+.kyd-lightbox[open] { animation: kyd-fade 0.2s ease; }
+@keyframes kyd-fade { from { opacity: 0; } to { opacity: 1; } }
+.kyd-lightbox-stage {
+  display: grid;
+  place-items: center;
+  width: 100%;
+  height: 100%;
+  padding: 64px 16px 24px;
+}
+@media (min-width: 768px) { .kyd-lightbox-stage { padding: 56px 88px 32px; } }
+.kyd-lightbox-figure {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 12px;
+  max-width: 100%;
+  max-height: 100%;
+  margin: 0;
+}
+.kyd-lightbox-figure img {
+  display: block;
+  max-width: 100%;
+  max-height: calc(100dvh - 140px);
+  width: auto;
+  height: auto;
+  object-fit: contain;
+  border-radius: 12px;
+}
+.kyd-lightbox-figure figcaption {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 4px 16px;
+  max-width: 60ch;
+  font-size: 0.9rem;
+  text-align: center;
+  color: rgb(255 255 255 / 0.85);
+}
+.kyd-lightbox-count { color: rgb(255 255 255 / 0.6); }
+.kyd-lightbox-btn {
+  position: absolute;
+  display: grid;
+  place-items: center;
+  width: 44px;
+  height: 44px;
+  border: 0;
+  border-radius: 999px;
+  background: rgb(255 255 255 / 0.12);
+  color: #fff;
+  cursor: pointer;
+  transition: background 0.2s ease;
+}
+.kyd-lightbox-btn:hover { background: rgb(255 255 255 / 0.22); }
+.kyd-lightbox-btn:focus-visible { outline: 3px solid var(--color-gold); outline-offset: 2px; }
+.kyd-lightbox-close { top: 12px; right: 12px; }
+.kyd-lightbox-prev,
+.kyd-lightbox-next { top: 50%; transform: translateY(-50%); }
+.kyd-lightbox-prev { left: 12px; }
+.kyd-lightbox-next { right: 12px; }
+@media (max-width: 767px) {
+  .kyd-lightbox-prev,
+  .kyd-lightbox-next { top: auto; bottom: 16px; transform: none; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .kyd-lightbox[open] { animation: none; }
+  .kyd-zoom img { transition: none; }
+  .kyd-zoom:hover img { transform: none; }
+}
+
+
+/* ===================================================================== Section appearance (SectionShell.tsx)
+   Plain (unlayered) CSS on purpose: it must override each section's own Tailwind padding and widths. */
+.kyd-shell { position: relative; isolation: isolate; color: var(--ink); }
+.kyd-shell[data-bg="soft"] { background: var(--bg-alt); }
+.kyd-shell[data-bg="white"] { background: var(--surface); }
+.kyd-shell[data-bg="gold"] { background: color-mix(in srgb, var(--color-gold) 22%, var(--bg)); }
+.kyd-shell[data-bg="navy"] { background: var(--color-navy); }
+.kyd-shell[data-bg="image"] { background: var(--color-navy); }
+.kyd-shell-bg { position: absolute; inset: 0; z-index: -1; overflow: hidden; }
+.kyd-shell-bg::after { content: ""; position: absolute; inset: 0; background: color-mix(in srgb, var(--color-navy) 82%, transparent); }
+.kyd-shell-bg[data-overlay="medium"]::after { background: color-mix(in srgb, var(--color-navy) 66%, transparent); }
+
+.kyd-shell[data-pt="none"] > * { padding-top: 0; }
+.kyd-shell[data-pt="sm"] > * { padding-top: 2rem; }
+.kyd-shell[data-pt="md"] > * { padding-top: 4rem; }
+.kyd-shell[data-pt="lg"] > * { padding-top: 6rem; }
+.kyd-shell[data-pt="xl"] > * { padding-top: 8rem; }
+.kyd-shell[data-pb="none"] > * { padding-bottom: 0; }
+.kyd-shell[data-pb="sm"] > * { padding-bottom: 2rem; }
+.kyd-shell[data-pb="md"] > * { padding-bottom: 4rem; }
+.kyd-shell[data-pb="lg"] > * { padding-bottom: 6rem; }
+.kyd-shell[data-pb="xl"] > * { padding-bottom: 8rem; }
+.kyd-shell > .kyd-shell-bg { padding: 0 !important; }
+@media (max-width: 767px) {
+  .kyd-shell[data-pt="lg"] > *, .kyd-shell[data-pt="xl"] > * { padding-top: 4.5rem; }
+  .kyd-shell[data-pb="lg"] > *, .kyd-shell[data-pb="xl"] > * { padding-bottom: 4.5rem; }
+}
+
+.kyd-shell[data-width="narrow"] .container-site { max-width: calc(48rem + 4rem); }
+.kyd-shell[data-width="medium"] .container-site { max-width: calc(64rem + 4rem); }
+.kyd-shell[data-width="wide"] .container-site { max-width: 1440px; }
+
+.kyd-shell[data-align="center"] { text-align: center; }
+.kyd-shell[data-align="center"] .max-w-3xl,
+.kyd-shell[data-align="center"] .max-w-2xl { margin-inline: auto; }
+.kyd-shell[data-align="center"] .kyd-btns { justify-content: center; }
+.kyd-shell[data-align="left"] { text-align: left; }
+
+@media (max-width: 767px) { .kyd-shell[data-show="desktop"] { display: none; } }
+@media (min-width: 768px) { .kyd-shell[data-show="mobile"] { display: none; } }
+@media print { .kyd-shell[data-show] { display: block; } }
+
+/* ===================================================================== Layout section (LayoutBlocks.tsx) */
+.kyd-layout { display: grid; grid-template-columns: minmax(0, 1fr); gap: 2.5rem; align-items: start; }
+.kyd-layout[data-gap="sm"] { gap: 1.25rem; }
+.kyd-layout[data-gap="lg"] { gap: 4rem; }
+.kyd-layout[data-valign="center"] { align-items: center; }
+.kyd-layout[data-valign="bottom"] { align-items: end; }
+.kyd-layout[data-valign="stretch"] { align-items: stretch; }
+.kyd-layout[data-stack="never"] { grid-template-columns: var(--kyd-cols); }
+@media (min-width: 768px) { .kyd-layout[data-stack="md"] { grid-template-columns: var(--kyd-cols); } }
+@media (min-width: 1024px) { .kyd-layout[data-stack="lg"] { grid-template-columns: var(--kyd-cols); } }
+/* "Reverse when stacked": while the columns are stacked, show them bottom-up. */
+@media (max-width: 767px) { .kyd-layout[data-stack="md"][data-reverse] { display: flex; flex-direction: column-reverse; } }
+@media (max-width: 1023px) { .kyd-layout[data-stack="lg"][data-reverse] { display: flex; flex-direction: column-reverse; } }
+
+.kyd-col { display: flex; flex-direction: column; gap: 1.5rem; min-width: 0; }
+.kyd-col-card { background: var(--surface); border: 1px solid var(--line); border-radius: 1.75rem; padding: 2rem; }
+.kyd-col-outline { border: 1px solid var(--line); border-radius: 1.75rem; padding: 2rem; }
+@media (max-width: 767px) { .kyd-col-card, .kyd-col-outline { padding: 1.5rem; } }
+
+.kyd-card { overflow: hidden; border-radius: 1.5rem; background: var(--surface); border: 1px solid var(--line); color: var(--ink); }
+.kyd-card[data-tone="navy"] { background: var(--color-navy); border-color: transparent; }
+.kyd-card[data-tone="outline"] { background: transparent; }
+
+.kyd-spacer[data-size="sm"] { padding-block: 0.5rem; }
+.kyd-spacer[data-size="md"] { padding-block: 1.5rem; }
+.kyd-spacer[data-size="lg"] { padding-block: 3rem; }
