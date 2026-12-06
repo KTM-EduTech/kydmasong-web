@@ -58,6 +58,8 @@ import {
   faBookmark,
   faLayerGroup,
   faClipboard,
+  faCode,
+  faFileCode,
   faPalette,
   faMagnifyingGlassPlus,
   faMinus,
@@ -165,6 +167,8 @@ export const ZoomIn = make(faMagnifyingGlassPlus, "ZoomIn");
 export const ClipboardCopy = make(faClipboard, "ClipboardCopy");
 export const Bookmark = make(faBookmark, "Bookmark");
 export const Templates = make(faLayerGroup, "Templates");
+export const Code = make(faCode, "Code");
+export const CodeBlock = make(faFileCode, "CodeBlock");
 export const ClipboardPaste = make(faPaste, "ClipboardPaste");
 export const Palette = make(faPalette, "Palette");
 export const Save = make(faFloppyDisk, "Save");

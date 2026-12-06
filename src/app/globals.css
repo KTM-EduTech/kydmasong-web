@@ -209,6 +209,21 @@ body {
 .rt div[data-youtube-video] iframe { position: absolute; inset: 0; width: 100%; height: 100%; border-radius: 14px; }
 .rt .rt-callout { background: var(--bg-alt); border-left: 4px solid var(--gold); border-radius: 12px; padding: 1em 1.25em; }
 .rt code { background: var(--bg-alt); padding: 0.1em 0.35em; border-radius: 6px; font-size: 0.9em; }
+.rt pre { background: var(--bg-alt); border: 1px solid var(--line); border-radius: 12px; padding: 1em 1.2em; overflow-x: auto; font-size: 0.88em; line-height: 1.6; }
+.rt pre code { background: none; padding: 0; border-radius: 0; font-size: inherit; white-space: pre; }
+/* Compact rich text inside cards, timelines and call-to-action panels. It never sets a colour, so the
+   element's own text colour (text-muted, text-white/80…) applies exactly as it did for plain text. */
+.rt-compact > * + * { margin-top: 0.75rem; }
+.rt-compact a { text-decoration: underline; text-decoration-color: var(--gold); text-decoration-thickness: 2px; text-underline-offset: 3px; font-weight: 500; }
+.rt-compact strong { font-weight: 600; }
+.rt-compact ul { list-style: disc; padding-left: 1.3em; }
+.rt-compact ol { list-style: decimal; padding-left: 1.3em; }
+.rt-compact li + li { margin-top: 0.25em; }
+.rt-compact h2, .rt-compact h3, .rt-compact h4 { font-weight: 600; line-height: 1.3; }
+.rt-compact blockquote { border-left: 3px solid var(--gold); padding-left: 0.9em; }
+.rt-compact code { background: color-mix(in srgb, currentColor 14%, transparent); padding: 0.1em 0.35em; border-radius: 6px; font-size: 0.9em; }
+.rt-compact pre { background: color-mix(in srgb, currentColor 8%, transparent); border-radius: 10px; padding: 0.8em 1em; overflow-x: auto; font-size: 0.85em; }
+.rt-compact pre code { background: none; padding: 0; }
 @media (max-width: 640px) {
   .rt img[data-align="left"], .rt img[data-align="right"] { float: none; max-width: 100%; margin: 0; }
 }
@@ -564,3 +579,18 @@ html:has(dialog[open]:modal) { overflow: hidden; }
 .kyd-spacer[data-size="sm"] { padding-block: 0.5rem; }
 .kyd-spacer[data-size="md"] { padding-block: 1.5rem; }
 .kyd-spacer[data-size="lg"] { padding-block: 3rem; }
+
+/* ===================================================================== Code snippets (CodeSnippet.tsx)
+   Code is shown as text only; it is never run. */
+.kyd-code { margin: 0; overflow: hidden; border-radius: 1.25rem; border: 1px solid var(--line); background: var(--color-navy); color: #eef0ff; }
+.kyd-code-bar { display: flex; align-items: center; justify-content: space-between; gap: 1rem; padding: 0.6rem 1rem; border-bottom: 1px solid rgb(255 255 255 / 0.12); font-size: 0.8rem; }
+.kyd-code-label { font-weight: 600; letter-spacing: 0.02em; color: rgb(255 255 255 / 0.85); }
+.kyd-code-copy { display: inline-flex; align-items: center; gap: 0.4rem; border-radius: 999px; padding: 0.3rem 0.8rem; background: rgb(255 255 255 / 0.1); color: #fff; font-weight: 600; }
+.kyd-code-copy:hover { background: rgb(255 255 255 / 0.2); }
+.kyd-code-copy:focus-visible, .kyd-code pre:focus-visible { outline: 3px solid var(--color-gold); outline-offset: -3px; }
+.kyd-code pre { margin: 0; padding: 1rem 1.25rem; overflow-x: auto; font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, "Liberation Mono", monospace; font-size: 0.9rem; line-height: 1.65; tab-size: 2; white-space: pre; }
+.kyd-code pre[data-wrap] { white-space: pre-wrap; overflow-wrap: anywhere; }
+.kyd-code pre[data-lines] code { counter-reset: kyd-line; }
+.kyd-code-line { display: block; }
+.kyd-code pre[data-lines] .kyd-code-line::before { counter-increment: kyd-line; content: counter(kyd-line); display: inline-block; width: 2.5em; margin-right: 1em; text-align: right; color: rgb(255 255 255 / 0.55); user-select: none; }
+.kyd-code-compact pre { font-size: 0.85rem; }

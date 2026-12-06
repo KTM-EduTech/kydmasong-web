@@ -1,6 +1,10 @@
 // Run: npm run test:sections  (no network, no database)
 // Checks the section-safety rules: rich-text sanitising, frame sandbox, embed sizes, valid ids.
-import { sanitize, isAllowedRichTextFrame, renderRichText } from "../src/lib/richtext/render";
+import { sanitize, isAllowedRichTextFrame, renderRichText, richOrPlainHtml } from "../src/lib/richtext/render";
+import { plainToDoc } from "../src/lib/richtext/plain";
+import { createElement } from "react";
+import { renderToStaticMarkup } from "react-dom/server";
+import { CodeSnippet } from "../src/components/blocks/CodeSnippet";
 import { EMBED_SANDBOX, SECTION_BY_TYPE, embedAspectRatio, imageAspectRatio, toEmbedUrl } from "../src/lib/sections";
 import { googleMapsEmbedUrl, isShortMapLink, mapsEmbedForCoords, mapsOpenLink } from "../src/lib/maps";
 import { parseSettings } from "../src/lib/settings";
@@ -126,7 +130,7 @@ const shownFor = (key: string, preset: string) => { const f = lf.find((x) => x.k
 t("layout: editor shows exactly as many columns as the preset", Object.entries(LAYOUT_PRESETS).every(([k, p]) => ["col1","col2","col3","col4"].filter((c) => shownFor(c, k)).length === p.cols));
 t("blocks: unknown kinds and junk removed", cleanBlocks([{ kind: "text" }, { kind: "script" }, null, "x", [1], { kind: "heading", text: "Hi" }]).length === 2 && cleanBlocks("nope").length === 0);
 t("blocks: capped per column", cleanBlocks(Array.from({ length: 50 }, () => ({ kind: "spacer" }))).length === MAX_BLOCKS_PER_COLUMN);
-t("blocks: no block accepts raw HTML or code", BLOCK_DEFS.every((b) => b.fields.every((f) => !/html|script|code/i.test(f.key))));
+t("blocks: no block accepts raw HTML or script (code is only ever the escaped-text field type)", BLOCK_DEFS.every((b) => b.fields.every((f) => !/html|script/i.test(f.key) && (!/code/i.test(f.key) || f.type === "code"))));
 t("blocks: default layout content uses known kinds", ["col1", "col2"].every((c) => cleanBlocks(SECTION_BY_TYPE.layout.defaults[c]).length === (SECTION_BY_TYPE.layout.defaults[c] as unknown[]).length));
 
 // Stage 2: save-time validation
@@ -171,6 +175,30 @@ t("validate: malformed style refused", (validateSections([{ type: "rich_text", d
   t("migration: RLS on, admin-only policies, no visitor access, no TRUNCATE", /enable row level security/.test(mig) && (mig.match(/private\.is_admin\(\)/g) ?? []).length >= 5 && /revoke all on table public\.section_templates from anon/.test(mig) && /revoke truncate/.test(mig) && !/to anon/.test(mig.replace(/--.*$/gm, "")));
   t("migration: no SEO or page fields stored", !/seo_|slug|title text/.test(mig));
 }
+
+// Rich text where text is applied (backward compatible)
+t("rich text: old plain text still renders as paragraphs", richOrPlainHtml("First line\nsecond\n\nNew para") === "<p>First line<br/>second</p><p>New para</p>", richOrPlainHtml("First line\nsecond\n\nNew para"));
+t("rich text: old plain text is escaped, never HTML", !richOrPlainHtml("<script>alert(1)</script><b>x</b>").includes("<script") && !richOrPlainHtml("<b>x</b>").includes("<b>"));
+const pd = plainToDoc("A\nB\n\nC");
+t("rich text: plain text opens in the editor as the same paragraphs", JSON.stringify(pd) === JSON.stringify({ type: "doc", content: [{ type: "paragraph", content: [{ type: "text", text: "A" }, { type: "hardBreak" }, { type: "text", text: "B" }] }, { type: "paragraph", content: [{ type: "text", text: "C" }] }] }));
+t("rich text: converted plain text renders the same as before", richOrPlainHtml(plainToDoc("A\nB\n\nC")).replace(/<br\s*\/?>/g, "<br/>") === richOrPlainHtml("A\nB\n\nC").replace(/<br\s*\/?>/g, "<br/>"), `${richOrPlainHtml(plainToDoc("A\nB\n\nC"))} vs ${richOrPlainHtml("A\nB\n\nC")}`);
+t("rich text: empty values render nothing", richOrPlainHtml("") === "" && richOrPlainHtml(null) === "" && richOrPlainHtml(undefined) === "");
+t("rich text: rich documents go through the sanitiser", richOrPlainHtml({ type: "doc", content: [{ type: "paragraph", content: [{ type: "text", text: "x", marks: [{ type: "link", attrs: { href: "javascript:alert(1)" } }] }] }] }).includes("javascript") === false);
+const fieldType = (sec: string, path: string[]) => { let fs = SECTION_BY_TYPE[sec].fields; let f; for (const k of path) { f = fs.find((x) => x.key === k)!; if (f.type === "items") fs = f.fields; } return f!.type; };
+t("rich text: Cards, Timeline and Call to action text use the rich text editor", fieldType("cards", ["items", "body"]) === "richtext" && fieldType("timeline", ["items", "body"]) === "richtext" && fieldType("cta", ["body"]) === "richtext");
+t("rich text: Card block text uses the rich text editor", BLOCK_DEFS.find((b) => b.kind === "card")!.fields.find((f) => f.key === "text")!.type === "richtext");
+const cb = renderRichText({ type: "doc", content: [{ type: "codeBlock", content: [{ type: "text", text: "<script>alert(1)</script>" }] }, { type: "paragraph", content: [{ type: "text", text: "a<b>", marks: [{ type: "code" }] }] }] });
+t("rich text: code blocks and inline code show code as text", cb.includes("<pre>") && cb.includes("&lt;script&gt;") && !cb.includes("<script") && cb.includes("<code>a&lt;b&gt;</code>"), cb);
+
+// Code snippet section and Code block
+const snip = renderToStaticMarkup(createElement(CodeSnippet, { code: '<script>alert(1)</script>\n<img src=x onerror=alert(2)>\n', language: "html", filename: "index.html", lineNumbers: true }));
+t("code: snippet is shown as escaped text, never run", snip.includes("&lt;script&gt;") && !snip.includes("<script") && !snip.includes("<img") && snip.includes("index.html · HTML"), snip.slice(0, 300));
+t("code: line numbers are one line per row", (snip.match(/kyd-code-line/g) ?? []).length === 2);
+t("code: scrollable code box is keyboard-focusable and labelled", /<pre tabindex="0" aria-label="index.html · HTML, code"/.test(snip));
+t("code: empty code renders nothing", renderToStaticMarkup(createElement(CodeSnippet, { code: "  \n ", language: "text" })) === "");
+t("code: section registered under Headers and text, copy on by default", SECTION_BY_TYPE.code_snippet?.category === "text" && SECTION_BY_TYPE.code_snippet.defaults.copy === true);
+t("code: Code block available in layouts", cleanBlocks([{ kind: "code", code: "x" }]).length === 1);
+t("code: no code field accepts HTML rendering (field type is code, not richtext)", SECTION_BY_TYPE.code_snippet.fields.find((f) => f.key === "code")!.type === "code");
 
 // Skills heading ids
 const cats = ["Web Development", "AI & Tools", "Web-Development"];

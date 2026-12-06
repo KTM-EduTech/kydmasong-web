@@ -2,6 +2,7 @@
 import { useId } from "react";
 import { ChevronDown, ChevronUp, Plus, Trash2 } from "@/components/icons";
 import type { Field } from "@/lib/sections";
+import { plainToDoc } from "@/lib/richtext/plain";
 import type { Block } from "@/lib/blocks";
 import { BlocksField } from "./BlocksField";
 import { EmbedCodeField, EmbedUrlField } from "./EmbedFields";
@@ -46,13 +47,16 @@ function FieldInput({ field: f, value, onChange, mediaUrls }: { field: Field; va
     case "textarea":
       return <TextArea label={f.label} value={(value as string) ?? ""} onChange={onChange} max={f.max} help={f.help ?? "Leave a blank line between paragraphs."} />;
     case "richtext":
-      return <RichTextEditor label={f.label} value={value} onChange={onChange} help={f.help} />;
+      // Fields that used to be plain text open as paragraphs, so older content is kept.
+      return <RichTextEditor label={f.label} value={typeof value === "string" ? plainToDoc(value) : value} onChange={onChange} help={f.help} />;
     case "media":
       return <MediaField label={f.label} value={(value as string) ?? null} onChange={(id) => onChange(id)} preview={value ? mediaUrls[value as string] : undefined} help={f.help} />;
     case "boolean":
       return <Toggle label={f.label} checked={Boolean(value)} onChange={onChange} help={f.help} />;
     case "number":
       return <NumberInput field={f} value={value} onChange={onChange} />;
+    case "code":
+      return <CodeInput field={f} value={typeof value === "string" ? value : ""} onChange={onChange} />;
     case "select":
       return <Select label={f.label} value={(value as string) ?? f.options[0].value} onChange={onChange} options={f.options} help={f.help} />;
     case "strings":
@@ -65,6 +69,27 @@ function FieldInput({ field: f, value, onChange, mediaUrls }: { field: Field; va
     case "embedCode":
       return null; // rendered by AutoForm with access to the whole section
   }
+}
+
+/** Code field: monospace, no spell-check or auto-correct, keeps indentation as pasted. Shown as text, never run. */
+function CodeInput({ field: f, value, onChange }: { field: Extract<Field, { type: "code" }>; value: string; onChange: (v: unknown) => void }) {
+  const id = useId();
+  const max = f.max ?? 20000;
+  return (
+    <FieldWrap label={f.label} help={f.help ?? "Paste or type the code. Visitors see it exactly as written; it is never run on the site."} htmlFor={id} count={value.length} max={max}>
+      <textarea
+        id={id}
+        value={value}
+        onChange={(e) => onChange(e.target.value.slice(0, max))}
+        rows={Math.min(Math.max(value.split("\n").length + 1, 6), 24)}
+        spellCheck={false}
+        autoCapitalize="off"
+        autoCorrect="off"
+        wrap="off"
+        className={`${inputCls} font-mono text-[13px] leading-relaxed`}
+      />
+    </FieldWrap>
+  );
 }
 
 /** Number field with its label linked to the input (screen readers announce the label). */

@@ -3,7 +3,7 @@ import { unstable_rethrow } from "next/navigation";
 import { ArrowRight, ArrowUpRight, Mail, MapPin, Navigation, Plus, Quote } from "@/components/icons";
 import type { Section } from "@/lib/types";
 import { mediaUrl, type MediaMap } from "@/lib/media";
-import { plainToHtml, renderRichText } from "@/lib/richtext/render";
+import { plainToHtml, renderRichText, richOrPlainHtml } from "@/lib/richtext/render";
 import { EMBED_SANDBOX, embedAspectRatio, toEmbedUrl } from "@/lib/sections";
 import { mapsEmbedForCoords, mapsOpenLink } from "@/lib/maps";
 import { resolveEmbed } from "@/lib/embeds";
@@ -15,6 +15,7 @@ import { Lightbox } from "./Lightbox";
 import { MediaThumb, lightboxItem } from "./ImageView";
 import { SectionBoundary } from "./SectionBoundary";
 import { SectionShell } from "./SectionShell";
+import { CodeSnippet } from "./CodeSnippet";
 import { LayoutSection } from "./LayoutBlocks";
 import { ImageCompare } from "./ImageCompare";
 import { SkillsFilter } from "./SkillsFilter";
@@ -261,7 +262,7 @@ function Timeline({ d }: { d: D }) {
               />
               {it.year && <p className="text-4xl font-semibold tracking-tight text-ink/90">{it.year}</p>}
               {it.title && <h3 className="h3 mt-3">{it.title}</h3>}
-              {it.body && <div className="mt-3 space-y-3 text-muted" dangerouslySetInnerHTML={{ __html: plainToHtml(it.body) }} />}
+              {richOrPlainHtml(it.body) && <div className="rt-compact mt-3 space-y-3 text-muted" dangerouslySetInnerHTML={{ __html: richOrPlainHtml(it.body) }} />}
               {it.link_url && it.link_label && (
                 <a href={it.link_url} target="_blank" rel="noopener noreferrer" className="link-underline mt-3 inline-flex items-center gap-1 font-medium">
                   {it.link_label} <ArrowUpRight size={15} aria-hidden />
@@ -489,7 +490,7 @@ function Cards({ d }: { d: D }) {
             <Reveal as="li" key={i} delay={i * 80} className="bg-surface p-8">
               {c.kicker && <p className="text-sm font-semibold text-muted">{c.kicker}</p>}
               {c.title && <h3 className="h3 mt-3">{c.title}</h3>}
-              {c.body && <div className="mt-3 space-y-3 text-muted" dangerouslySetInnerHTML={{ __html: plainToHtml(c.body) }} />}
+              {richOrPlainHtml(c.body) && <div className="rt-compact mt-3 space-y-3 text-muted" dangerouslySetInnerHTML={{ __html: richOrPlainHtml(c.body) }} />}
             </Reveal>
           ))}
         </ul>
@@ -571,7 +572,9 @@ function Cta({ d }: { d: D }) {
           <div className="relative flex flex-col gap-8 md:flex-row md:items-end md:justify-between">
             <div className="max-w-2xl">
               {str(d, "heading") && <h2 className="h2">{str(d, "heading")}</h2>}
-              {str(d, "body") && <p className={`mt-4 text-lg ${navy ? "text-white/80" : "text-navy/80"}`}>{str(d, "body")}</p>}
+              {richOrPlainHtml(d.body) && (
+                <div className={`rt-compact mt-4 text-lg ${navy ? "text-white/80" : "text-navy/80"}`} dangerouslySetInnerHTML={{ __html: richOrPlainHtml(d.body) }} />
+              )}
             </div>
             <Btn href={str(d, "button_url")} label={str(d, "button_label")} variant={navy ? "gold" : "navy"} />
           </div>
@@ -848,6 +851,22 @@ function ImageBlock({ d, media }: { d: D; media: MediaMap }) {
   );
 }
 
+/* --------------------------------------------------------- Code snippet */
+function CodeSection({ d }: { d: D }) {
+  const code = typeof d.code === "string" ? d.code : "";
+  if (!code.trim()) return null;
+  return (
+    <section className="py-12 md:py-16">
+      <div className="container-site">
+        <div className={d.width === "wide" ? "" : "mx-auto max-w-3xl"}>
+          <SectionHead d={d} />
+          <CodeSnippet code={code} language={str(d, "language")} filename={str(d, "filename")} lineNumbers={d.line_numbers === true} wrap={d.wrap === true} copy={d.copy !== false} />
+        </div>
+      </div>
+    </section>
+  );
+}
+
 /* ------------------------------------------------------------- Renderer */
 /**
  * Renders a page's sections. Each section is isolated, so one faulty section cannot take the page down:
@@ -924,6 +943,7 @@ async function renderSection(s: Section, first: boolean, media: MediaMap) {
     case "link_groups": return await LinkGroups({ d });
     case "image": return await ImageBlock({ d, media });
     case "layout": return await LayoutSection({ d, media });
+    case "code_snippet": return CodeSection({ d });
     default: return null; // unknown or retired types render nothing
   }
 }

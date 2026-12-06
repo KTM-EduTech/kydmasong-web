@@ -22,8 +22,7 @@ import {
   UnderlineIcon,
   Undo2,
   Unlink,
-  YoutubeIcon,
-} from "@/components/icons";
+  YoutubeIcon, Code, CodeBlock } from "@/components/icons";
 import clsx from "clsx";
 import { richTextExtensions } from "@/lib/richtext/extensions";
 import { MediaPickerModal } from "./MediaPicker";
@@ -112,6 +111,12 @@ export function RichTextEditor({ label, value, onChange, help }: Props) {
           </Tool>
           <Tool label="Callout block" active={editor.isActive("callout")} on={() => editor.chain().focus().toggleWrap("callout").run()}>
             <StickyNote size={17} />
+          </Tool>
+          <Tool label="Inline code" active={editor.isActive("code")} on={() => editor.chain().focus().toggleCode().run()}>
+            <Code size={15} />
+          </Tool>
+          <Tool label="Code block (shown as text, never run)" active={editor.isActive("codeBlock")} on={() => editor.chain().focus().toggleCodeBlock().run()}>
+            <CodeBlock size={15} />
           </Tool>
           <Tool label="Divider" on={() => editor.chain().focus().setHorizontalRule().run()}>
             <Minus size={17} />
