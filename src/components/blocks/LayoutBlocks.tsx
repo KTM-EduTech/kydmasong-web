@@ -7,11 +7,12 @@ import { cleanBlocks, layoutPreset, type Block } from "@/lib/blocks";
 import { getSettings } from "@/lib/data";
 import { googleMapsEmbedUrl, mapsEmbedForCoords } from "@/lib/maps";
 import type { MediaMap } from "@/lib/media";
-import { renderRichText } from "@/lib/richtext/render";
+import { renderRichText, richOrPlainHtml } from "@/lib/richtext/render";
 import { EMBED_SANDBOX, embedAspectRatio, toEmbedUrl } from "@/lib/sections";
 import { HighlightedHeading } from "./HeroFigures";
 import { MediaThumb, lightboxItem } from "./ImageView";
 import { Lightbox } from "./Lightbox";
+import { CodeSnippet } from "./CodeSnippet";
 import { Btn, SectionHead, isExternal, safeHref, str, type D } from "./shared";
 
 /* ---------------------------------------------------------------- Layout */
@@ -71,6 +72,7 @@ async function renderBlock(b: Block, media: MediaMap): Promise<ReactNode> {
     case "embed": return EmbedBlock({ b });
     case "map": return await MapBlock({ b });
     case "list": return ListBlock({ b });
+    case "code": return typeof b.code === "string" ? <div className="kyd-block"><CodeSnippet code={b.code} language={str(b, "language")} filename={str(b, "filename")} lineNumbers={b.line_numbers === true} compact /></div> : null;
     case "card": return CardBlock({ b, media });
     case "quote": return QuoteBlock({ b });
     case "stat": return StatBlock({ b });
@@ -204,7 +206,7 @@ function ListBlock({ b }: { b: Block }) {
 
 function CardBlock({ b, media }: { b: Block; media: MediaMap }) {
   const title = str(b, "title");
-  const text = str(b, "text");
+  const text = richOrPlainHtml(b.text);
   const id = str(b, "media_id");
   const hasImg = !!id && !!media[id];
   if (!title && !text && !hasImg) return null;
@@ -217,7 +219,7 @@ function CardBlock({ b, media }: { b: Block; media: MediaMap }) {
       {hasImg && <MediaThumb id={id} media={media} aspect={b.aspect ?? "16:9"} sizes="(min-width: 1024px) 33vw, 100vw" />}
       <div className="p-6">
         {title && <h3 className="text-xl font-semibold leading-snug">{title}</h3>}
-        {text && <p className={`${title ? "mt-2 " : ""}whitespace-pre-line text-muted`}>{text}</p>}
+        {text && <div className={`rt-compact ${title ? "mt-2 " : ""}text-muted`} dangerouslySetInnerHTML={{ __html: text }} />}
         {href && linkLabel && (
           <Link href={href} className="link-underline mt-4 inline-flex items-center gap-1 font-medium" {...(ext ? { target: "_blank", rel: "noopener noreferrer" } : {})}>
             {linkLabel}

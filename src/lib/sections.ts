@@ -5,6 +5,8 @@
  */
 import { googleMapsEmbedUrl } from "./maps";
 import { layoutSectionFields } from "./blocks";
+import { CODE_LANGUAGE_OPTIONS } from "./code-languages";
+
 
 /** Show a field only when another (select) field has one of these values. */
 export type ShowIf = { key: string; equals: string[] };
@@ -23,6 +25,8 @@ export type Field =
   | (Base & { type: "items"; fields: Field[]; itemLabel: string })
   /** A list of content blocks (Layout section columns). */
   | (Base & { type: "blocks" })
+  /** Code shown as text (monospace box). Never run. */
+  | (Base & { type: "code"; max?: number })
   /** Website embed: address, "Check embedding" and a live preview (admin/EmbedFields.tsx). */
   | (Base & { type: "embedUrl" })
   /** Embed code: pasted iframe snippet, read into a safe frame description, with a live preview. */
@@ -277,7 +281,7 @@ export const SECTION_DEFS: SectionDef[] = [
         fields: [
           { key: "year", label: "Year or period", type: "text", max: 20 },
           { key: "title", label: "Title", type: "text", max: 120 },
-          { key: "body", label: "Text", type: "textarea", max: 1200 },
+          { key: "body", label: "Text", type: "richtext", help: "Formatting, lists and links are allowed. Keep it short so the timeline stays easy to scan." },
           { key: "link_label", label: "Link label", type: "text", max: 60 },
           { key: "link_url", label: "Link", type: "url" },
         ],
@@ -356,7 +360,7 @@ export const SECTION_DEFS: SectionDef[] = [
         fields: [
           { key: "kicker", label: "Number or label", type: "text", max: 30 },
           { key: "title", label: "Title", type: "text", max: 120 },
-          { key: "body", label: "Text", type: "textarea", max: 600 },
+          { key: "body", label: "Text", type: "richtext", help: "Formatting, lists and links are allowed. A few sentences fit the card design best." },
         ],
       },
     ],
@@ -422,7 +426,7 @@ export const SECTION_DEFS: SectionDef[] = [
     description: "Bold panel with one button.",
     fields: [
       { key: "heading", label: "Heading", type: "text", max: 120 },
-      { key: "body", label: "Text", type: "textarea", max: 400 },
+      { key: "body", label: "Text", type: "richtext", help: "One or two short sentences fit the design best. Links and bold text are allowed." },
       ...link("button", "Button"),
       {
         key: "tone",
@@ -469,6 +473,32 @@ export const SECTION_DEFS: SectionDef[] = [
       },
     ],
     defaults: { show_map: true, map_location: "primary" },
+  },
+  {
+    type: "code_snippet",
+    category: "text",
+    name: "Code snippet",
+    description: "Shows code as text for visitors to read and copy, e.g. a lesson example. It is never run. (To show another website, use an Embed section.)",
+    fields: [
+      { key: "heading", label: "Heading (optional)", type: "text", max: 120 },
+      { key: "intro", label: "Introduction (optional)", type: "textarea", max: 400 },
+      { key: "language", label: "Language", type: "select", options: CODE_LANGUAGE_OPTIONS },
+      { key: "filename", label: "File name (optional)", type: "text", max: 80, help: "Shown above the code, e.g. index.html" },
+      { key: "code", label: "Code", type: "code", max: 20000 },
+      { key: "line_numbers", label: "Show line numbers", type: "boolean" },
+      { key: "wrap", label: "Wrap long lines", type: "boolean", help: "Off: long lines scroll sideways, which keeps indentation clear." },
+      { key: "copy", label: "Show a Copy button", type: "boolean" },
+      {
+        key: "width",
+        label: "Width",
+        type: "select",
+        options: [
+          { value: "narrow", label: "Reading width" },
+          { value: "wide", label: "Wide" },
+        ],
+      },
+    ],
+    defaults: { language: "text", line_numbers: false, wrap: false, copy: true, width: "narrow" },
   },
   {
     type: "embed",

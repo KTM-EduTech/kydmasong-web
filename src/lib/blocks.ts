@@ -7,6 +7,7 @@
  * through the approved-provider list and the fixed frame sandbox.
  */
 import type { Field } from "./sections";
+import { CODE_LANGUAGE_OPTIONS } from "./code-languages";
 
 export type BlockDef = {
   kind: string;
@@ -151,6 +152,18 @@ export const BLOCK_DEFS: BlockDef[] = [
     defaults: { source: "primary", height: 360 },
   },
   {
+    kind: "code",
+    name: "Code",
+    description: "Code shown as text to read and copy. It is never run.",
+    fields: [
+      { key: "language", label: "Language", type: "select", options: CODE_LANGUAGE_OPTIONS },
+      { key: "filename", label: "File name (optional)", type: "text", max: 80 },
+      { key: "code", label: "Code", type: "code", max: 10000 },
+      { key: "line_numbers", label: "Show line numbers", type: "boolean" },
+    ],
+    defaults: { language: "text", line_numbers: false },
+  },
+  {
     kind: "list",
     name: "Checklist",
     description: "Short points with an icon.",
@@ -177,7 +190,7 @@ export const BLOCK_DEFS: BlockDef[] = [
       { key: "media_id", label: "Image (optional)", type: "media" },
       { key: "aspect", label: "Image shape", type: "select", options: shapeOptions },
       { key: "title", label: "Title", type: "text", max: 120 },
-      { key: "text", label: "Text", type: "textarea", max: 600 },
+      { key: "text", label: "Text", type: "richtext" },
       { key: "link_label", label: "Link label", type: "text", max: 40 },
       { key: "link_url", label: "Link", type: "url" },
       {

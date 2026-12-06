@@ -1,6 +1,7 @@
 import "server-only";
 import { generateHTML } from "@tiptap/html/server";
 import sanitizeHtml from "sanitize-html";
+export { plainToDoc } from "./plain";
 import { richTextExtensions } from "./extensions";
 
 const ALLOWED_IFRAME_HOSTS = ["www.youtube-nocookie.com", "www.youtube.com", "read.bookcreator.com", "www.google.com"];
@@ -90,4 +91,10 @@ export function plainToHtml(text: string | null | undefined): string {
     .split(/\n\s*\n/)
     .map((p) => `<p>${sanitizeHtml(p.trim(), { allowedTags: [], allowedAttributes: {} }).replace(/\n/g, "<br/>")}</p>`)
     .join("");
+}
+
+/** A field that may hold rich text (saved by the editor) or older plain text: both become safe HTML. */
+export function richOrPlainHtml(value: unknown): string {
+  if (typeof value === "string") return plainToHtml(value);
+  return renderRichText(value);
 }
