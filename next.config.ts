@@ -1,5 +1,14 @@
 import { frameSrcDirective } from "./src/lib/frame-hosts";
+import {
+  EMBEDDABLE_PATHS,
+  assertFrameAncestorConfig,
+  embeddableFrameAncestors,
+  strictHeaderSource,
+} from "./src/lib/frame-ancestors";
 import type { NextConfig } from "next";
+
+// Stops the build if the embedding allowlist contains anything unsafe or malformed.
+assertFrameAncestorConfig();
 
 const supabaseHost = (() => {
   try {
@@ -10,7 +19,7 @@ const supabaseHost = (() => {
 })();
 
 const isDev = process.env.NODE_ENV !== "production";
-const csp = [
+const cspWith = (frameAncestors: string) => [
   "default-src 'self'",
   `script-src 'self' 'unsafe-inline' https://www.google.com https://www.gstatic.com${isDev ? " 'unsafe-eval'" : ""}`,
   "style-src 'self' 'unsafe-inline'",
@@ -19,19 +28,32 @@ const csp = [
   `connect-src 'self' https://${supabaseHost} wss://${supabaseHost}`,
   // Frames: only the trusted hosts in src/lib/frame-hosts.ts (Settings can switch them on or off, never add others).
   frameSrcDirective(),
-  "frame-ancestors 'self'",
+  // Who may frame this page: see src/lib/frame-ancestors.ts.
+  frameAncestors,
   "base-uri 'self'",
   "form-action 'self'",
   "object-src 'none'",
 ].join("; ");
 
-const securityHeaders = [
-  { key: "Content-Security-Policy", value: csp },
+const commonHeaders = [
   { key: "X-Content-Type-Options", value: "nosniff" },
   { key: "Referrer-Policy", value: "strict-origin-when-cross-origin" },
-  { key: "X-Frame-Options", value: "SAMEORIGIN" },
   { key: "Permissions-Policy", value: "camera=(), microphone=(), geolocation=()" },
   { key: "Strict-Transport-Security", value: "max-age=63072000; includeSubDomains; preload" },
+];
+
+// Every page except the approved ones: only this site may frame it (unchanged from before).
+const strictHeaders = [
+  { key: "Content-Security-Policy", value: cspWith("frame-ancestors 'self'") },
+  { key: "X-Frame-Options", value: "SAMEORIGIN" },
+  ...commonHeaders,
+];
+
+// Approved public pages: this site plus the exact origins in EMBED_ANCESTORS. No X-Frame-Options, which
+// cannot name another origin and would contradict the CSP (browsers ignore it when frame-ancestors is set).
+const embeddableHeaders = [
+  { key: "Content-Security-Policy", value: cspWith(embeddableFrameAncestors()) },
+  ...commonHeaders,
 ];
 
 const nextConfig: NextConfig = {
@@ -51,7 +73,9 @@ const nextConfig: NextConfig = {
   },
   async headers() {
     return [
-      { source: "/:path*", headers: securityHeaders },
+      // Exactly one of these two groups matches any path, so no header is set twice.
+      { source: strictHeaderSource(), headers: strictHeaders },
+      ...EMBEDDABLE_PATHS.map((source) => ({ source, headers: embeddableHeaders })),
       { source: "/admin/:path*", headers: [{ key: "X-Robots-Tag", value: "noindex, nofollow" }] },
     ];
   },

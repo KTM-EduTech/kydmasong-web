@@ -165,7 +165,8 @@ Content-Security-Policy `frame-src` is built from this list, so the browser refu
 application were wrong; the application also re-checks both lists when rendering (`resolveEmbed`). Adding a host
 is a deliberate code change: edit `frame-hosts.ts`, run `npm run test:embed`, and review it in a pull request.
 An earlier draft of PR #7 used `frame-src https:`; it was replaced by this allowlist before merging.
-`frame-ancestors 'self'` and `X-Frame-Options: SAMEORIGIN` still stop other sites from framing kydmasong.net.
+`frame-ancestors 'self'` and `X-Frame-Options: SAMEORIGIN` still stop other sites from framing kydmasong.net, except
+the approved pages that RespoTester may show (section 12).
 
 **Frame restrictions.**
 - `sandbox` on every frame. *Standard*: `allow-scripts allow-same-origin allow-forms allow-popups
@@ -200,3 +201,39 @@ allows only specific partner domains may show as blocked even if it would allow 
 **Testing on a Deploy Preview.** Previews use the production database. Test embeds on a new **draft** page and delete
 it afterwards. Saving Settings on a preview writes the live settings. The current live code ignores the approved list,
 and saving Settings on the live admin before this branch is released drops it again (the defaults then apply).
+
+## 12. Pages other sites may frame (RespoTester)
+
+**What it does.** `src/lib/frame-ancestors.ts` lists the only origin allowed to frame this site
+(`https://responsive.ktmedu.dev`, KTM EduTech RespoTester) and the exact public pages it may frame (approved by Kyd,
+8 Dec 2026): `/`, `/about`, `/mission-and-vision`, `/skills`, `/services`, `/resources`, `/education`,
+`/work-experience`, `/publications`, `/projects` and each existing project page, `/blog` and the existing blog post.
+
+| Pages | Content-Security-Policy | X-Frame-Options |
+|---|---|---|
+| Approved pages | `frame-ancestors 'self' https://responsive.ktmedu.dev` | not sent (it cannot name another site and would contradict the CSP) |
+| Everything else: `/admin/*`, `/api/*`, `/contact-us`, legal pages, 404s, new CMS pages | `frame-ancestors 'self'` (unchanged) | `SAMEORIGIN` (unchanged) |
+
+- **Exact paths only.** A new project, blog post or page is *not* embeddable until it is added to the list in a
+  reviewed pull request (and released, which costs a production deploy). There are no wildcards.
+- **How the headers are built.** `next.config.ts` has one rule for every path *except* the approved ones (a negative
+  look-ahead built from the list) and one rule per approved path, so exactly one Content-Security-Policy applies to
+  any address. Next.js matches these case-insensitively: `/About` gets the same headers as `/about` because it is
+  the same page. Encoded spellings (`/%61bout`), `.rsc` and other suffixes get the strict headers.
+- **Whole chain checked.** Browsers check `frame-ancestors` against every page above the frame. A site that frames
+  RespoTester (including Google Sites) therefore cannot show these pages through it.
+- **Links inside a frame.** `src/components/site/FramedLinkGuard.tsx` runs only when the site is framed: links to
+  pages that are not approved open in a new tab, because Next.js page changes inside a frame would otherwise skip the
+  header check. The headers remain the real protection.
+- **The build stops** if the list contains a non-https or wildcard origin, a malformed path, a duplicate, or a path
+  that must never be embeddable (`/admin`, `/api`, `/contact-us`, legal pages).
+
+**Tests.** `npm run build && npm run test:frames` checks the rules Next.js compiled into `.next/routes-manifest.json`
+for every approved path and for blocked paths and bypass attempts. On a Deploy Preview, check real headers with
+`curl -sI https://<preview>/about | grep -i -E "content-security|x-frame"`.
+
+**Adding a page or an origin.** Edit `frame-ancestors.ts`, add the path to RespoTester's allowlist too (otherwise it
+shows the page as not approved), run the checks above, and open a pull request for Kyd's approval.
+
+**Rollback.** Revert the pull request (or publish the previous deploy in Netlify). Every page then returns to
+`frame-ancestors 'self'` plus `X-Frame-Options: SAMEORIGIN`.
