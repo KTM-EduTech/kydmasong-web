@@ -9,7 +9,8 @@
     "lint": "eslint",
     "test:contact": "NODE_OPTIONS=\"--require ./scripts/contact-security-stubs.cjs\" tsx scripts/contact-security.test.ts",
     "test:sections": "NODE_OPTIONS=\"--require ./scripts/section-safety-stubs.cjs\" tsx scripts/section-safety.test.ts",
-    "test:embed": "NODE_OPTIONS=\"--require ./scripts/contact-security-stubs.cjs\" tsx scripts/embed-security.test.ts"
+    "test:embed": "NODE_OPTIONS=\"--require ./scripts/contact-security-stubs.cjs\" tsx scripts/embed-security.test.ts",
+    "test:frames": "tsx scripts/frame-ancestors.test.ts"
   },
   "dependencies": {
     "@dnd-kit/core": "^6.3.1",
