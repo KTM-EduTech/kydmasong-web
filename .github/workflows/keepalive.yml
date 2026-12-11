@@ -1,5 +1,6 @@
 # Keeps the free Supabase project active (free projects pause after 7 days without activity).
-# Requires repository secrets: SITE_URL (e.g. https://www.kydmasong.net) and CRON_SECRET.
+# Requires repository secrets: SITE_URL (e.g. https://www.kydmasong.net) and CRON_SECRET
+# (the same value as CRON_SECRET in the website's Netlify environment variables).
 name: Keep Supabase awake
 on:
   schedule:
@@ -8,9 +9,26 @@ on:
 jobs:
   ping:
     runs-on: ubuntu-latest
+    timeout-minutes: 5
     steps:
       - name: Call /api/keepalive
+        env:
+          SITE_URL: ${{ secrets.SITE_URL }}
+          CRON_SECRET: ${{ secrets.CRON_SECRET }}
         run: |
-          code=$(curl -s -o /dev/null -w "%{http_code}" -H "Authorization: Bearer ${{ secrets.CRON_SECRET }}" "${{ secrets.SITE_URL }}/api/keepalive")
+          missing=""
+          [ -n "$SITE_URL" ] || missing="$missing SITE_URL"
+          [ -n "$CRON_SECRET" ] || missing="$missing CRON_SECRET"
+          if [ -n "$missing" ]; then
+            echo "::error::Missing repository secret(s):$missing. Add them in GitHub > Settings > Secrets and variables > Actions (see docs/DEPLOYMENT.md, section 5)."
+            exit 1
+          fi
+          code=$(curl -sS -o response.json -w "%{http_code}" --max-time 30 --retry 3 --retry-delay 10 --retry-all-errors \
+            -H "Authorization: Bearer $CRON_SECRET" "${SITE_URL%/}/api/keepalive") || true
           echo "HTTP $code"
-          test "$code" = "200"
+          cat response.json 2>/dev/null; echo
+          case "$code" in
+            200) ;;
+            401) echo "::error::The website rejected CRON_SECRET. It must match CRON_SECRET in the website's Netlify environment variables."; exit 1 ;;
+            *)   echo "::error::Keep-alive call failed (HTTP $code)."; exit 1 ;;
+          esac
