@@ -1,28 +1,107 @@
-# Weekly database backup (Supabase's free plan has no automatic backups).
-# Requires repository secret SUPABASE_DB_URL: Supabase > Project Settings > Database >
-# Connection string (Session pooler, URI format, with your database password).
-# Backups are kept as workflow artifacts for 90 days; download them from the Actions tab.
+# Weekly database and Storage backup of the LIVE site (Supabase's free plan has no automatic backups).
+# Currently DISABLED in GitHub (Actions > Weekly database backup); enable only with Kyd's approval.
+#
+# Requires two repository secrets (Settings > Secrets and variables > Actions):
+#   SUPABASE_DB_URL    Supabase > Connect > Session pooler connection string (URI) with the password
+#   BACKUP_PASSPHRASE  a long random passphrase (at least 24 characters), kept in a password manager
+#
+# Every run (scripts/backup/backup.sh; the same code is tested on every pull request by
+# backup-recovery-test.yml with synthetic data):
+#   1. counts rows, hashes content and records the structure of the live database (read-only)
+#   2. dumps roles, schema, data, migration history and the policies/triggers on Supabase-managed
+#      tables with the pinned Supabase CLI, and downloads every Storage file with checksums
+#   3. checks the dump is complete (every table in the CLI's scope, same rows as the live database)
+#   4. encrypts everything (OpenPGP, AES-256) and checks it decrypts into an identical copy
+#   5. restores that decrypted copy into a disposable local Supabase on the runner and checks rows,
+#      content, structure, id counters, Storage files, and runs an application smoke test
+#   6. deletes every unencrypted file and uploads only the encrypted file (kept 90 days)
+# Any failure stops the run before the upload. Logs never show data, row counts or secrets.
+# Coverage, exclusions and the recovery procedure: docs/DISASTER-RECOVERY.md.
 name: Weekly database backup
 on:
   schedule:
     - cron: "41 20 * * 0" # Sundays, 03:41 Monday Bangkok time
   workflow_dispatch: {}
+permissions:
+  contents: read
+concurrency:
+  group: database-backup
+  cancel-in-progress: false
+defaults:
+  run:
+    shell: bash # -e -o pipefail
 jobs:
   backup:
     runs-on: ubuntu-latest
+    timeout-minutes: 45
+    env:
+      SUPABASE_CLI_VERSION: "3.5.0" # pinned; change only after the recovery test passes with the new version
     steps:
-      - uses: supabase/setup-cli@v1
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
-          version: latest
-      - name: Dump schema and data
-        env:
-          DB_URL: ${{ secrets.SUPABASE_DB_URL }}
+          persist-credentials: false
+
+      - name: Set working folders (outside the workspace, never uploaded)
         run: |
-          mkdir -p backup
-          supabase db dump --db-url "$DB_URL" -f backup/schema.sql
-          supabase db dump --db-url "$DB_URL" --data-only -f backup/data.sql
-      - uses: actions/upload-artifact@v4
+          echo "WORK=$RUNNER_TEMP/backup-work" >> "$GITHUB_ENV"
+          echo "OUT_FILE=$RUNNER_TEMP/backup-out/kydmasong-db.tar.gz.gpg" >> "$GITHUB_ENV"
+
+      - name: Check secrets are set
+        env:
+          SOURCE_DB_URL: ${{ secrets.SUPABASE_DB_URL }}
+          BACKUP_PASSPHRASE: ${{ secrets.BACKUP_PASSPHRASE }}
+        run: |
+          ok=1
+          [ -n "$SOURCE_DB_URL" ] || { echo "::error::Secret SUPABASE_DB_URL is not set."; ok=0; }
+          [ -n "$BACKUP_PASSPHRASE" ] || { echo "::error::Secret BACKUP_PASSPHRASE is not set."; ok=0; }
+          if [ -n "$BACKUP_PASSPHRASE" ] && [ "${#BACKUP_PASSPHRASE}" -lt 24 ]; then
+            echo "::error::BACKUP_PASSPHRASE must be at least 24 characters."; ok=0
+          fi
+          [ "$ok" = 1 ]
+
+      - uses: supabase/setup-cli@689adcfb80d947100a1eab127289b97d1fb07b13 # v3.2.0
+        with:
+          version: ${{ env.SUPABASE_CLI_VERSION }}
+
+      - name: Tool versions
+        run: |
+          [ "$(supabase --version)" = "$SUPABASE_CLI_VERSION" ] || { echo "::error::Unexpected Supabase CLI version."; exit 1; }
+          psql --version; python3 --version; docker --version
+
+      - name: "Backup: capture, dump, check (read-only on the live database)"
+        env:
+          SOURCE_DB_URL: ${{ secrets.SUPABASE_DB_URL }}
+        run: |
+          scripts/backup/backup.sh capture before
+          scripts/backup/backup.sh dump
+          scripts/backup/backup.sh capture after
+          scripts/backup/backup.sh check-dump
+
+      - name: Encrypt and verify
+        env:
+          BACKUP_PASSPHRASE: ${{ secrets.BACKUP_PASSPHRASE }}
+        run: |
+          scripts/backup/backup.sh encrypt
+          scripts/backup/backup.sh verify-encrypted
+
+      - name: Restore test in a disposable local Supabase (runner only)
+        env:
+          SMOKE_REQUIRE_ADMIN_HASH: "1"
+        run: |
+          scripts/backup/backup.sh start-target
+          scripts/backup/backup.sh restore
+          scripts/backup/backup.sh verify-restore
+
+      - name: Delete the disposable database and every unencrypted file
+        if: always()
+        run: |
+          scripts/backup/backup.sh stop-target || true
+          scripts/backup/backup.sh cleanup
+
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: kydmasong-db-${{ github.run_id }}
-          path: backup/
+          path: ${{ env.OUT_FILE }}
           retention-days: 90
+          compression-level: 0 # already compressed and encrypted
+          if-no-files-found: error
