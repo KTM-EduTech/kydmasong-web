@@ -14,6 +14,9 @@
   fingerprint SOURCE RESTORED       Structure (fingerprint.sql) must match: RLS, columns, constraints,
                                     indexes, functions, triggers, policies, grants, sequences, migration
                                     history; extensions of the source must all be installed.
+  explain-constraints SOURCE RESTORED
+                                    Print both definitions of every constraint whose definition differs
+                                    (constraint_defs.sql). Schema text only, never data. Always exit 0.
 
 Count files are "schema.table<TAB>rows" lines. The repository is public and so are workflow logs, so
 these checks print table names and OK/MISMATCH only, never row counts or data. Exit code 1 = check failed.
@@ -176,6 +179,19 @@ def cmd_fingerprint(source_path, restored_path):
     return report(f"Structure check ({', '.join(kinds)})", problems, len(src), "items")
 
 
+def cmd_explain_constraints(source_path, restored_path):
+    """Diagnostics only: show how each differing constraint reads on each side."""
+    src, dst = read_pairs(source_path), read_pairs(restored_path)
+    for name in sorted(set(src) | set(dst)):
+        a, b = src.get(name), dst.get(name)
+        if a == b:
+            continue
+        print(f"  constraint {name}")
+        print(f"    source:   {a if a is not None else '(missing)'}")
+        print(f"    restored: {b if b is not None else '(missing)'}")
+    return 0
+
+
 def cmd_restored(dump_path, restored_path, schemas):
     keep = set(schemas.split(","))
     match = (lambda t: True) if schemas == "*" else (lambda t: t.split(".", 1)[0] in keep)
@@ -211,6 +227,8 @@ def main(argv):
         return cmd_hashes(*args)
     if cmd == "fingerprint" and len(args) == 2:
         return cmd_fingerprint(*args)
+    if cmd == "explain-constraints" and len(args) == 2:
+        return cmd_explain_constraints(*args)
     raise SystemExit(__doc__)
 
 

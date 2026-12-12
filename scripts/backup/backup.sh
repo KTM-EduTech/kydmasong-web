@@ -78,6 +78,8 @@ step_capture() {
   psql_src -F $'\t' -f "$HERE/hash_rows.sql" > "$SRC/hashes_$when.tsv"
   if [ "$when" = before ]; then
     psql_src -F $'\t' -f "$HERE/fingerprint.sql" > "$SRC/fingerprint.tsv"
+    psql_src -F $'\t' -f "$HERE/constraint_defs.sql" > "$SRC/constraint_defs.tsv"
+    echo "Source Postgres: $(psql_src -c 'show server_version')"
     psql_src -F $'\t' -v mode=excluded -f "$HERE/count_rows.sql" > "$SRC/excluded.tsv"
     echo "Tables in the backup: $(wc -l < "$SRC/counts_before.tsv")"
     echo "Structure items recorded: $(wc -l < "$SRC/fingerprint.tsv")"
@@ -215,7 +217,13 @@ step_verify_restore() {
   local fail=0
   "${CHECKPY[@]}" restored "$SRC/counts_dump.tsv" "$RES/counts.tsv" '*' || fail=1
   "${CHECKPY[@]}" hashes "$SRC/hashes_before.tsv" "$SRC/hashes_after.tsv" "$RES/hashes.tsv" || fail=1
-  "${CHECKPY[@]}" fingerprint "$SRC/fingerprint.tsv" "$RES/fingerprint.tsv" || fail=1
+  echo "Restore target Postgres: $(psql_dst -c 'show server_version')"
+  if ! "${CHECKPY[@]}" fingerprint "$SRC/fingerprint.tsv" "$RES/fingerprint.tsv"; then
+    fail=1
+    # Explain constraint mismatches: both definitions (schema text only, public in the migrations).
+    psql_dst -F $'\t' -f "$HERE/constraint_defs.sql" > "$RES/constraint_defs.tsv"
+    "${CHECKPY[@]}" explain-constraints "$SRC/constraint_defs.tsv" "$RES/constraint_defs.tsv"
+  fi
   local behind; behind="$(psql_dst -f "$HERE/check_sequences.sql")"
   if [ -n "$behind" ]; then echo "Id counters: FAILED"; echo "$behind" | sed 's/^/  /'; fail=1; else echo "Id counters: OK"; fi
   # Files are restored only after the database checks, so uploading cannot affect what was compared.

@@ -147,6 +147,26 @@ class Hashes(unittest.TestCase):
         self.assertEqual(self.run_check("auth.users\taaa\n", "auth.users\taaa\n", "")[0], 1)
 
 
+class ExplainConstraints(unittest.TestCase):
+    SRC = ("public.t.a_check\tCHECK ((x > 0))\n"
+           "public.t.b_shape\tCHECK ( CASE WHEN (jsonb_typeof(s) = 'array'::text) THEN true ELSE false END)\n")
+
+    def test_prints_only_differing_constraints_with_both_definitions(self):
+        dst = self.SRC.replace("THEN true", "THEN (true)") + "public.t.c_new\tCHECK ((y < 1))\n"
+        code, out = quiet(bc.cmd_explain_constraints, write(self.SRC), write(dst))
+        self.assertEqual(code, 0)
+        self.assertNotIn("a_check", out)
+        self.assertIn("constraint public.t.b_shape", out)
+        self.assertIn("source:   CHECK ( CASE WHEN", out)
+        self.assertIn("restored: CHECK ( CASE WHEN (jsonb_typeof(s) = 'array'::text) THEN (true)", out)
+        self.assertIn("constraint public.t.c_new", out)
+        self.assertIn("source:   (missing)", out)
+
+    def test_identical_definitions_print_nothing(self):
+        code, out = quiet(bc.cmd_explain_constraints, write(self.SRC), write(self.SRC))
+        self.assertEqual((code, out), (0, ""))
+
+
 class Fingerprint(unittest.TestCase):
     SRC = ("policy\tstorage.objects.media_insert\tm1\ntrigger\tauth.users.on_auth_user_created\tt1\n"
            "extension\tpgcrypto\tinstalled\nmigration\t20261122132036\tschema\n")
