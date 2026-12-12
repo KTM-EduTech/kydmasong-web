@@ -38,11 +38,39 @@ export function MediaImage({ id, media, className, sizes = "100vw", priority, fi
   } catch {}
   const isSvg = m.mime_type === "image/svg+xml" || src.split("?")[0].endsWith(".svg");
   if (!OPTIMIZED_HOSTS.has(host) || isSvg || m.mime_type === "image/gif") {
-    // eslint-disable-next-line @next/next/no-img-element
-    return <img src={src} alt={alt} className={className} loading={priority ? "eager" : "lazy"} />;
+    // Width and height (when the library knows them) let the browser reserve space: no layout shift.
+    return (
+      // eslint-disable-next-line @next/next/no-img-element
+      <img
+        src={src}
+        alt={alt}
+        width={m.width ?? undefined}
+        height={m.height ?? undefined}
+        // With `fill`, cover the positioned parent exactly as next/image would.
+        className={fill ? `absolute inset-0 h-full w-full object-cover ${className ?? ""}` : className}
+        loading={priority ? "eager" : "lazy"}
+        decoding="async"
+      />
+    );
   }
-  if (fill || !m.width || !m.height) {
+  if (fill) {
     return <Image src={src} alt={alt} fill sizes={sizes} className={`object-cover ${className ?? ""}`} priority={priority} />;
   }
-  return <Image src={src} alt={alt} width={m.width} height={m.height} sizes={sizes} className={className} priority={priority} />;
+  // Unknown size (e.g. an image added by URL): "fill" would stretch it over the nearest positioned
+  // ancestor or collapse it to nothing. Placeholder dimensions plus `height: auto` let the browser use
+  // the picture's real aspect ratio as soon as it loads, so it is never stretched or cropped.
+  const w = m.width ?? 1600;
+  const h = m.height ?? 1000;
+  return (
+    <Image
+      src={src}
+      alt={alt}
+      width={w}
+      height={h}
+      sizes={sizes}
+      className={className}
+      style={m.width && m.height ? undefined : { height: "auto" }}
+      priority={priority}
+    />
+  );
 }

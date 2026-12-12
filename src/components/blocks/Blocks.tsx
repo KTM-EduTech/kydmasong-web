@@ -1,64 +1,30 @@
 import Link from "next/link";
+import { unstable_rethrow } from "next/navigation";
 import { ArrowRight, ArrowUpRight, Mail, MapPin, Navigation, Plus, Quote } from "@/components/icons";
 import type { Section } from "@/lib/types";
 import { mediaUrl, type MediaMap } from "@/lib/media";
-import { plainToHtml, renderRichText } from "@/lib/richtext/render";
-import { toEmbedUrl } from "@/lib/sections";
-import { getExperiences, getProjects, getServices, getSettings, getSkills } from "@/lib/data";
+import { plainToHtml, renderRichText, richOrPlainHtml } from "@/lib/richtext/render";
+import { EMBED_SANDBOX, embedAspectRatio, toEmbedUrl } from "@/lib/sections";
+import { mapsEmbedForCoords, mapsOpenLink } from "@/lib/maps";
+import { resolveEmbed } from "@/lib/embeds";
+import { EmbedView } from "./EmbedFrame";
+import { getExperiences, getProjects, getServices, getSettings, getSkills, isPreview } from "@/lib/data";
 import { Reveal } from "@/components/site/Reveal";
 import { MediaImage } from "./MediaImage";
+import { Lightbox } from "./Lightbox";
+import { MediaThumb, lightboxItem } from "./ImageView";
+import { SectionBoundary } from "./SectionBoundary";
+import { SectionShell } from "./SectionShell";
+import { CodeSnippet } from "./CodeSnippet";
+import { LayoutSection } from "./LayoutBlocks";
 import { ImageCompare } from "./ImageCompare";
 import { SkillsFilter } from "./SkillsFilter";
 import { ProjectsFilter } from "./ProjectsFilter";
 import { ContactForm } from "./ContactForm";
 import { HeroActions, HeroFigures, HighlightedHeading, type HeroAction, type HeroFigure } from "./HeroFigures";
 
-type D = Record<string, unknown>;
-const str = (d: D, k: string) => (typeof d[k] === "string" ? (d[k] as string).trim() : "");
-const arr = <T,>(d: D, k: string) => (Array.isArray(d[k]) ? (d[k] as T[]) : []);
-const isExternal = (href: string) => /^https?:\/\//.test(href);
-
-function Btn({ href, label, variant = "gold" }: { href: string; label: string; variant?: "gold" | "outline" | "navy" }) {
-  if (!href || !label) return null;
-  const ext = isExternal(href);
-  const cls = {
-    gold: "bg-gold text-navy hover:shadow-xl hover:shadow-gold/30",
-    navy: "bg-navy text-white hover:shadow-xl hover:shadow-navy/30",
-    outline: "border border-line text-ink hover:border-ink",
-  }[variant];
-  return (
-    <Link
-      href={href}
-      className={`group inline-flex items-center gap-2 rounded-full px-6 py-3.5 text-[15px] font-semibold transition duration-300 hover:-translate-y-0.5 ${cls}`}
-      {...(ext ? { target: "_blank", rel: "noopener noreferrer" } : {})}
-    >
-      {label}
-      {ext ? (
-        <ArrowUpRight size={17} className="transition group-hover:translate-x-0.5 group-hover:-translate-y-0.5" aria-hidden />
-      ) : (
-        <ArrowRight size={17} className="transition group-hover:translate-x-1" aria-hidden />
-      )}
-      {ext && <span className="sr-only"> (opens in a new tab)</span>}
-    </Link>
-  );
-}
-
-function SectionHead({ d, center = false }: { d: D; center?: boolean }) {
-  const eyebrow = str(d, "eyebrow");
-  const heading = str(d, "heading");
-  const intro = str(d, "intro");
-  if (!eyebrow && !heading && !intro) return null;
-  return (
-    <Reveal className={`mb-12 max-w-3xl ${center ? "mx-auto text-center" : ""}`}>
-      {eyebrow && <p className="eyebrow mb-4">{eyebrow}</p>}
-      {heading && <h2 className="h2">{heading}</h2>}
-      {intro && <p className="mt-5 text-lg text-muted">{intro}</p>}
-    </Reveal>
-  );
-}
-
+import { Btn, SectionHead, arr, isExternal, safeHref, str, type D } from "./shared";
 /* ---------------------------------------------------------------- Hero */
-const safeHref = (u: string) => (/^(https?:\/\/|\/|#|mailto:)/.test(u) ? u : "");
 const safeImg = (u: string) => (/^https:\/\//.test(u) ? u : "");
 
 function heroAction(d: D, key: "primary" | "secondary"): HeroAction | null {
@@ -282,7 +248,12 @@ function Timeline({ d }: { d: D }) {
     <section className="overflow-hidden py-20 md:py-28">
       <div className="container-site">
         <SectionHead d={d} />
-        <ol className="relative space-y-10 border-l-2 border-line pl-8 lg:flex lg:snap-x lg:snap-mandatory lg:gap-6 lg:space-y-0 lg:overflow-x-auto lg:border-l-0 lg:border-t-2 lg:pb-6 lg:pl-0 lg:pt-10">
+        {/* On desktop this list scrolls sideways: focusable and labelled so keyboard users can scroll it. */}
+        <ol
+          tabIndex={0}
+          aria-label={str(d, "heading") ? `${str(d, "heading")}: timeline` : "Timeline"}
+          className="relative space-y-10 border-l-2 border-line pl-8 focus-visible:outline-2 focus-visible:outline-offset-4 lg:flex lg:snap-x lg:snap-mandatory lg:gap-6 lg:space-y-0 lg:overflow-x-auto lg:border-l-0 lg:border-t-2 lg:pb-6 lg:pl-0 lg:pt-10"
+        >
           {items.map((it, i) => (
             <Reveal as="li" key={i} delay={i * 80} className="relative lg:w-[22rem] lg:shrink-0 lg:snap-start">
               <span
@@ -291,7 +262,7 @@ function Timeline({ d }: { d: D }) {
               />
               {it.year && <p className="text-4xl font-semibold tracking-tight text-ink/90">{it.year}</p>}
               {it.title && <h3 className="h3 mt-3">{it.title}</h3>}
-              {it.body && <div className="mt-3 space-y-3 text-muted" dangerouslySetInnerHTML={{ __html: plainToHtml(it.body) }} />}
+              {richOrPlainHtml(it.body) && <div className="rt-compact mt-3 space-y-3 text-muted" dangerouslySetInnerHTML={{ __html: richOrPlainHtml(it.body) }} />}
               {it.link_url && it.link_label && (
                 <a href={it.link_url} target="_blank" rel="noopener noreferrer" className="link-underline mt-3 inline-flex items-center gap-1 font-medium">
                   {it.link_label} <ArrowUpRight size={15} aria-hidden />
@@ -363,7 +334,9 @@ async function ProjectsGrid({ d }: { d: D }) {
     slug: p.slug,
     summary: p.summary,
     category: categories.find((c) => c.id === p.category_id)?.name ?? null,
-    cover: p.cover_id && media[p.cover_id] ? { src: mediaUrl(media[p.cover_id]), alt: media[p.cover_id].alt } : null,
+    cover: p.cover_id && media[p.cover_id]
+      ? { src: mediaUrl(media[p.cover_id]), alt: media[p.cover_id].alt, width: media[p.cover_id].width, height: media[p.cover_id].height }
+      : null,
   }));
   return (
     <section className="py-16 md:py-24">
@@ -517,7 +490,7 @@ function Cards({ d }: { d: D }) {
             <Reveal as="li" key={i} delay={i * 80} className="bg-surface p-8">
               {c.kicker && <p className="text-sm font-semibold text-muted">{c.kicker}</p>}
               {c.title && <h3 className="h3 mt-3">{c.title}</h3>}
-              {c.body && <div className="mt-3 space-y-3 text-muted" dangerouslySetInnerHTML={{ __html: plainToHtml(c.body) }} />}
+              {richOrPlainHtml(c.body) && <div className="rt-compact mt-3 space-y-3 text-muted" dangerouslySetInnerHTML={{ __html: richOrPlainHtml(c.body) }} />}
             </Reveal>
           ))}
         </ul>
@@ -599,7 +572,9 @@ function Cta({ d }: { d: D }) {
           <div className="relative flex flex-col gap-8 md:flex-row md:items-end md:justify-between">
             <div className="max-w-2xl">
               {str(d, "heading") && <h2 className="h2">{str(d, "heading")}</h2>}
-              {str(d, "body") && <p className={`mt-4 text-lg ${navy ? "text-white/80" : "text-navy/80"}`}>{str(d, "body")}</p>}
+              {richOrPlainHtml(d.body) && (
+                <div className={`rt-compact mt-4 text-lg ${navy ? "text-white/80" : "text-navy/80"}`} dangerouslySetInnerHTML={{ __html: richOrPlainHtml(d.body) }} />
+              )}
             </div>
             <Btn href={str(d, "button_url")} label={str(d, "button_label")} variant={navy ? "gold" : "navy"} />
           </div>
@@ -654,10 +629,50 @@ async function ContactBlock({ d }: { d: D }) {
 }
 
 /* ------------------------------------------------------------- Location */
+type MapSpot = { label: string; title: string; lat: number; lng: number; open: string };
+function LocationMap({ spot, compact }: { spot: MapSpot; compact: boolean }) {
+  return (
+    <figure className={`flex flex-1 flex-col overflow-hidden rounded-[1.75rem] border border-line ${compact ? "min-h-[18rem]" : "min-h-[22rem]"}`}>
+      <iframe
+        title={`Map showing ${spot.title}`}
+        src={mapsEmbedForCoords(spot.lat, spot.lng)}
+        className={`w-full flex-1 ${compact ? "min-h-[16rem]" : "min-h-[22rem]"}`}
+        loading="lazy"
+        sandbox={EMBED_SANDBOX}
+        referrerPolicy="strict-origin-when-cross-origin"
+      />
+      {compact && (
+        <figcaption className="flex items-center justify-between gap-3 bg-surface px-5 py-3 text-sm">
+          <span>
+            <span className="text-muted">{spot.label}: </span>
+            <span className="font-semibold">{spot.title}</span>
+          </span>
+          {spot.open && (
+            <a href={spot.open} target="_blank" rel="noopener noreferrer" className="link-underline inline-flex items-center gap-1 font-medium">
+              Open <ArrowUpRight size={14} aria-hidden />
+              <span className="sr-only"> {spot.title} in Google Maps (opens in a new tab)</span>
+            </a>
+          )}
+        </figcaption>
+      )}
+    </figure>
+  );
+}
+
 async function Location({ d }: { d: D }) {
   const s = await getSettings();
-  const showMap = d.show_map !== false && s.primary_location_lat !== null && s.primary_location_lng !== null;
-  const mapsLink = s.map_query ? `https://maps.google.com/?q=${encodeURIComponent(s.map_query)}` : "";
+  const which = d.map_location === "current" || d.map_location === "both" ? d.map_location : "primary";
+  const primary: MapSpot | null =
+    s.primary_location_lat !== null && s.primary_location_lng !== null
+      ? { label: "Based in", title: s.primary_location_label || "Main base", lat: s.primary_location_lat, lng: s.primary_location_lng, open: mapsOpenLink(s.map_query, s.primary_location_lat, s.primary_location_lng) }
+      : null;
+  const current: MapSpot | null =
+    s.current_location_lat !== null && s.current_location_lng !== null
+      ? { label: "Currently in", title: s.current_location_label || "Current location", lat: s.current_location_lat, lng: s.current_location_lng, open: mapsOpenLink(s.current_map_query, s.current_location_lat, s.current_location_lng) }
+      : null;
+  const spots = d.show_map === false ? [] : which === "both" ? [primary, current].filter((x): x is MapSpot => !!x) : [which === "current" ? current : primary].filter((x): x is MapSpot => !!x);
+  // The main "Open in Maps" button keeps its old behaviour: the primary location's search name.
+  const mapsLink = s.map_query ? mapsOpenLink(s.map_query) : "";
   return (
     <section className="py-16 md:py-24">
       <div className="container-site grid items-stretch gap-8 lg:grid-cols-[0.8fr_1.2fr]">
@@ -690,17 +705,35 @@ async function Location({ d }: { d: D }) {
             {mapsLink && <Btn href={mapsLink} label="Open in Maps" variant="outline" />}
           </div>
         </Reveal>
-        {showMap && (
-          <Reveal className="min-h-[22rem] overflow-hidden rounded-[1.75rem] border border-line" delay={100}>
-            <iframe
-              title={`Map showing ${s.primary_location_label}`}
-              src={`https://www.google.com/maps?q=${s.primary_location_lat},${s.primary_location_lng}&z=12&output=embed`}
-              className="h-full min-h-[22rem] w-full"
-              loading="lazy"
-              referrerPolicy="no-referrer-when-downgrade"
-            />
+        {spots.length > 0 && (
+          <Reveal className={spots.length > 1 ? "grid gap-6 sm:grid-cols-2" : "flex"} delay={100}>
+            {spots.map((spot) => (
+              <div key={spot.label} className="flex flex-1 flex-col">
+                <LocationMap spot={spot} compact={spots.length > 1} />
+              </div>
+            ))}
           </Reveal>
         )}
+      </div>
+    </section>
+  );
+}
+
+/* ---------------------------------------------------------------- Website embed / Embed code */
+async function WebsiteEmbedBlock({ d, type }: { d: D; type: "website_embed" | "embed_code" }) {
+  const s = await getSettings();
+  const embed = resolveEmbed(type, d, s.embed_domains);
+  if (embed.kind === "empty") return null;
+  const width = embed.kind === "frame" ? embed.layout.width : "wide";
+  return (
+    <section className="py-16 md:py-24">
+      <div className={width === "full" ? "" : "container-site"}>
+        <div className={width === "full" ? "container-site" : ""}>
+          <SectionHead d={d} />
+        </div>
+        <div className={width === "reading" ? "mx-auto max-w-3xl" : width === "full" ? "px-0" : ""}>
+          <EmbedView embed={embed} />
+        </div>
       </div>
     </section>
   );
@@ -709,7 +742,8 @@ async function Location({ d }: { d: D }) {
 /* ---------------------------------------------------------------- Embed */
 function Embed({ d }: { d: D }) {
   const src = toEmbedUrl(str(d, "url"));
-  const height = typeof d.height === "number" ? d.height : 720;
+  const height = typeof d.height === "number" ? Math.min(Math.max(d.height, 200), 1400) : 720;
+  const ratio = embedAspectRatio(d.size);
   return (
     <section className="py-16 md:py-24">
       <div className="container-site">
@@ -719,11 +753,12 @@ function Embed({ d }: { d: D }) {
             <iframe
               src={src}
               title={str(d, "title") || "Embedded content"}
-              className="w-full"
-              style={{ height }}
+              className={ratio ? "block w-full" : "block max-h-[85vh] w-full"}
+              style={ratio ? { aspectRatio: ratio } : { height }}
               loading="lazy"
               allow="fullscreen; encrypted-media"
               allowFullScreen
+              sandbox={EMBED_SANDBOX}
               referrerPolicy="strict-origin-when-cross-origin"
             />
           </div>
@@ -751,7 +786,7 @@ function LinkGroups({ d }: { d: D }) {
         <div className="grid gap-6 md:grid-cols-2 lg:grid-cols-3">
           {groups.map((g, gi) => (
             <Reveal key={gi} delay={gi * 80} className="rounded-[1.75rem] border border-line bg-surface p-7">
-              {g.title && <h2 className="h3 mb-5">{g.title}</h2>}
+              {g.title && <h3 className="h3 mb-5">{g.title}</h3>}
               <ul className="divide-y divide-line">
                 {(g.links ?? []).filter((l) => l.url && l.label).map((l) => (
                   <li key={l.url}>
@@ -784,48 +819,131 @@ function LinkGroups({ d }: { d: D }) {
 function ImageBlock({ d, media }: { d: D; media: MediaMap }) {
   const id = str(d, "media_id");
   if (!id || !media[id]) return null;
+  const caption = str(d, "caption");
+  const alt = str(d, "alt");
+  const width = d.size === "narrow" ? "max-w-3xl" : d.size === "medium" ? "max-w-5xl" : "";
+  const onClick = d.on_click === "link" || d.on_click === "none" ? d.on_click : "zoom";
+  const href = onClick === "link" ? safeHref(str(d, "link_url")) : "";
+  const thumb = <MediaThumb id={id} media={media} aspect={d.aspect} altOverride={alt} sizes="(min-width: 1200px) 1200px, 100vw" />;
+  const item = onClick === "zoom" ? lightboxItem(id, media, caption, alt) : null;
   return (
     <section className="py-10 md:py-14">
-      <figure className={`container-site ${d.size === "narrow" ? "max-w-3xl" : ""}`}>
-        <MediaImage id={id} media={media} className="h-auto w-full rounded-[1.75rem]" sizes="(min-width: 1200px) 1200px, 100vw" />
-        {str(d, "caption") && <figcaption className="mt-3 text-sm text-muted">{str(d, "caption")}</figcaption>}
-      </figure>
+      {/* .container-site sets its own max-width, so the narrower widths go on an inner wrapper. */}
+      <div className="container-site">
+        <div className={`mx-auto ${width}`}>
+          {item ? (
+            <Lightbox items={[item]} thumbs={[thumb]} itemClassName="rounded-[1.75rem]" showCaptions />
+          ) : (
+            <figure style={media[id].width ? { maxWidth: media[id].width!, marginInline: "auto" } : undefined}>
+              {href ? (
+                <Link href={href} className="block overflow-hidden rounded-[1.75rem]" {...(isExternal(href) ? { target: "_blank", rel: "noopener noreferrer" } : {})}>
+                  {thumb}
+                </Link>
+              ) : (
+                <div className="overflow-hidden rounded-[1.75rem]">{thumb}</div>
+              )}
+              {caption && <figcaption className="mt-3 text-sm text-muted">{caption}</figcaption>}
+            </figure>
+          )}
+        </div>
+      </div>
+    </section>
+  );
+}
+
+/* --------------------------------------------------------- Code snippet */
+function CodeSection({ d }: { d: D }) {
+  const code = typeof d.code === "string" ? d.code : "";
+  if (!code.trim()) return null;
+  return (
+    <section className="py-12 md:py-16">
+      <div className="container-site">
+        <div className={d.width === "wide" ? "" : "mx-auto max-w-3xl"}>
+          <SectionHead d={d} />
+          <CodeSnippet code={code} language={str(d, "language")} filename={str(d, "filename")} lineNumbers={d.line_numbers === true} wrap={d.wrap === true} copy={d.copy !== false} />
+        </div>
+      </div>
     </section>
   );
 }
 
 /* ------------------------------------------------------------- Renderer */
-export function SectionRenderer({ sections, media }: { sections: Section[]; media: MediaMap }) {
+/**
+ * Renders a page's sections. Each section is isolated, so one faulty section cannot take the page down:
+ * - on the server (build, page regeneration, first visit): a section whose rendering throws is left
+ *   out and logged; admins in preview mode see a short notice in its place;
+ * - in the browser: SectionBoundary hides a section that fails after the page has loaded.
+ * Next.js's own signals (redirect, notFound) are passed through, not swallowed.
+ */
+export async function SectionRenderer({ sections, media }: { sections: Section[]; media: MediaMap }) {
+  const preview = await isPreview();
+  const rendered = await Promise.all(
+    sections.map(async (s, i) => {
+      try {
+        return await renderSection(s, i === 0, media);
+      } catch (err) {
+        unstable_rethrow(err);
+        console.error(`Section "${s.type}" (${s.id}) could not be rendered and was left out:`, err instanceof Error ? err.message : err);
+        return preview ? <SectionErrorNotice type={s.type} /> : null;
+      }
+    }),
+  );
   return (
     <>
-      {sections.map((s, i) => {
-        const d = (s.data ?? {}) as D;
-        const first = i === 0;
-        switch (s.type) {
-          case "hero": return <Hero key={s.id} id={s.id} d={d} media={media} first={first} />;
-          case "page_header": return <PageHeader key={s.id} d={d} media={media} first={first} />;
-          case "intro_split": return <IntroSplit key={s.id} d={d} media={media} />;
-          case "rich_text": return <RichTextBlock key={s.id} d={d} />;
-          case "marquee": return <Marquee key={s.id} d={d} />;
-          case "timeline": return <Timeline key={s.id} d={d} />;
-          case "featured_projects": return <FeaturedProjects key={s.id} d={d} />;
-          case "projects_grid": return <ProjectsGrid key={s.id} d={d} />;
-          case "services_list": return <ServicesList key={s.id} d={d} />;
-          case "skills": return <Skills key={s.id} d={d} />;
-          case "experience": return <ExperienceBlock key={s.id} d={d} />;
-          case "cards": return <Cards key={s.id} d={d} />;
-          case "quote": return <PullQuote key={s.id} d={d} />;
-          case "stats": return <Stats key={s.id} d={d} />;
-          case "testimonials": return <Testimonials key={s.id} d={d} />;
-          case "cta": return <Cta key={s.id} d={d} />;
-          case "contact_form": return <ContactBlock key={s.id} d={d} />;
-          case "location": return <Location key={s.id} d={d} />;
-          case "embed": return <Embed key={s.id} d={d} />;
-          case "link_groups": return <LinkGroups key={s.id} d={d} />;
-          case "image": return <ImageBlock key={s.id} d={d} media={media} />;
-          default: return null;
-        }
-      })}
+      {rendered.map((el, i) =>
+        el ? (
+          <SectionBoundary key={sections[i].id} type={sections[i].type}>
+            <SectionShell style={(sections[i].data as D | null)?.style} media={media}>
+              {el}
+            </SectionShell>
+          </SectionBoundary>
+        ) : null,
+      )}
     </>
   );
+}
+
+/** Preview only: marks where a section failed, so an admin can find and fix it. */
+function SectionErrorNotice({ type }: { type: string }) {
+  return (
+    <div className="container-site py-6">
+      <p role="note" className="rounded-xl border border-dashed border-line bg-bg-alt px-5 py-4 text-sm text-muted">
+        Preview only: a &ldquo;{type}&rdquo; section could not be shown and is hidden from visitors. Check its content in the editor.
+      </p>
+    </div>
+  );
+}
+
+async function renderSection(s: Section, first: boolean, media: MediaMap) {
+  const d = (s.data ?? {}) as D;
+  // Components are called as functions (they are plain server components) so that an error inside
+  // one, including in its data fetching, is caught by SectionRenderer instead of failing the page.
+  switch (s.type) {
+    case "hero": return await Hero({ id: s.id, d, media, first });
+    case "page_header": return await PageHeader({ d, media, first });
+    case "intro_split": return await IntroSplit({ d, media });
+    case "rich_text": return await RichTextBlock({ d });
+    case "marquee": return await Marquee({ d });
+    case "timeline": return await Timeline({ d });
+    case "featured_projects": return await FeaturedProjects({ d });
+    case "projects_grid": return await ProjectsGrid({ d });
+    case "services_list": return await ServicesList({ d });
+    case "skills": return await Skills({ d });
+    case "experience": return await ExperienceBlock({ d });
+    case "cards": return await Cards({ d });
+    case "quote": return await PullQuote({ d });
+    case "stats": return await Stats({ d });
+    case "testimonials": return await Testimonials({ d });
+    case "cta": return await Cta({ d });
+    case "contact_form": return await ContactBlock({ d });
+    case "location": return await Location({ d });
+    case "embed": return await Embed({ d });
+    case "website_embed": return await WebsiteEmbedBlock({ d, type: "website_embed" });
+    case "embed_code": return await WebsiteEmbedBlock({ d, type: "embed_code" });
+    case "link_groups": return await LinkGroups({ d });
+    case "image": return await ImageBlock({ d, media });
+    case "layout": return await LayoutSection({ d, media });
+    case "code_snippet": return CodeSection({ d });
+    default: return null; // unknown or retired types render nothing
+  }
 }

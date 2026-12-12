@@ -5,7 +5,8 @@ import { ArrowLeft, ArrowUpRight } from "@/components/icons";
 import { getProjectBySlug, getPublishedProjectSlugs } from "@/lib/data";
 import { mediaUrl } from "@/lib/media";
 import { renderRichText } from "@/lib/richtext/render";
-import { MediaImage } from "@/components/blocks/MediaImage";
+import { Lightbox } from "@/components/blocks/Lightbox";
+import { MediaThumb, lightboxItem } from "@/components/blocks/ImageView";
 
 type Props = { params: Promise<{ slug: string }> };
 export const dynamicParams = true;
@@ -34,6 +35,10 @@ export default async function ProjectPage({ params }: Props) {
   if (!r) notFound();
   const { project: p, media, tags, category } = r;
   const html = renderRichText(p.body);
+  const cover = p.cover_id ? lightboxItem(p.cover_id, media, "", media[p.cover_id]?.alt ? "" : `${p.title}: cover image`) : null;
+  const gallery = p.gallery_ids
+    .map((id) => ({ id, item: lightboxItem(id, media) }))
+    .filter((g): g is { id: string; item: NonNullable<typeof g.item> } => g.item !== null);
   return (
     <article>
       <header className="container-site pb-12 pt-10 md:pt-14">
@@ -61,11 +66,13 @@ export default async function ProjectPage({ params }: Props) {
           )}
         </div>
       </header>
-      {p.cover_id && media[p.cover_id] && (
+      {cover && (
         <div className="container-site">
-          <div className="overflow-hidden rounded-[2rem] border border-line bg-navy">
-            <MediaImage id={p.cover_id} media={media} priority className="h-auto w-full" sizes="(min-width: 1200px) 1200px, 100vw" />
-          </div>
+          <Lightbox
+            items={[cover]}
+            thumbs={[<MediaThumb key="cover" id={p.cover_id!} media={media} priority sizes="(min-width: 1200px) 1200px, 100vw" />]}
+            itemClassName="rounded-[2rem] border border-line bg-navy"
+          />
         </div>
       )}
       <div className="container-site max-w-3xl py-14">
@@ -80,12 +87,17 @@ export default async function ProjectPage({ params }: Props) {
           </ul>
         )}
       </div>
-      {p.gallery_ids.length > 0 && (
-        <div className="container-site grid gap-5 pb-10 md:grid-cols-2">
-          {p.gallery_ids.map((id) => (
-            <MediaImage key={id} id={id} media={media} className="h-auto w-full rounded-2xl border border-line" sizes="(min-width: 768px) 50vw, 100vw" />
-          ))}
-        </div>
+      {gallery.length > 0 && (
+        <section aria-label="Gallery" className="container-site pb-10">
+          <Lightbox
+            items={gallery.map((g) => g.item)}
+            thumbs={gallery.map((g) => (
+              <MediaThumb key={g.id} id={g.id} media={media} sizes="(min-width: 1024px) 33vw, (min-width: 640px) 50vw, 100vw" />
+            ))}
+            className="columns-1 gap-5 sm:columns-2 lg:columns-3 [&>figure]:mb-5 [&>figure]:break-inside-avoid"
+            itemClassName="rounded-2xl border border-line bg-surface"
+          />
+        </section>
       )}
     </article>
   );

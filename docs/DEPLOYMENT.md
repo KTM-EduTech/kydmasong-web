@@ -152,3 +152,95 @@ Server log lines (Netlify → Logs → Functions) never contain the token, the s
 - Resend failures: the HTTP status only.
 
 Missing or empty tokens, outdated forms, field errors and rate limits are not logged: they involve no external check, and logging them would only record visitor details.
+
+## 11. Embedded websites (Website embed and Embed code sections)
+
+**What editors can do.** Two section types show content from other websites: *Website embed* (paste an address)
+and *Embed code* (paste an `<iframe>` snippet). The older *Embed* section (YouTube, Book Creator, Google Maps)
+is unchanged.
+
+**Approved list.** Only hosts listed in *Settings → Embedded websites* are ever shown in a frame. Entries are exact
+host names (`sites.google.com`), and they must also be on the security allowlist below; anything else is refused
+when added and dropped when settings are read. Removing a host immediately turns its embeds into an "Open in a new
+tab" card. The list is stored with the other site settings (`site_settings.data.embed_domains`); until settings are
+saved once, all allowlisted hosts are approved.
+
+**Security allowlist (reviewed in PR #7, December 2026).** `src/lib/frame-hosts.ts` holds the only hosts this site
+may ever frame: `www.google.com` (Maps), `sites.google.com`, `docs.google.com`, `drive.google.com`,
+`calendar.google.com`, `www.youtube-nocookie.com`, `www.youtube.com` and `read.bookcreator.com`. The
+Content-Security-Policy `frame-src` is built from this list, so the browser refuses any other site even if the
+application were wrong; the application also re-checks both lists when rendering (`resolveEmbed`). Adding a host
+is a deliberate code change: edit `frame-hosts.ts`, run `npm run test:embed`, and review it in a pull request.
+An earlier draft of PR #7 used `frame-src https:`; it was replaced by this allowlist before merging.
+`frame-ancestors 'self'` and `X-Frame-Options: SAMEORIGIN` still stop other sites from framing kydmasong.net, except
+the approved pages that RespoTester may show (section 12).
+
+**Frame restrictions.**
+- `sandbox` on every frame. *Standard*: `allow-scripts allow-same-origin allow-forms allow-popups
+  allow-popups-to-escape-sandbox allow-presentation`. *Strict*: `allow-scripts allow-same-origin`. Never granted:
+  top-level navigation (an embed cannot replace the page), modals, downloads. Because approved embeds are always
+  on another site, `allow-same-origin` only lets them keep *their own* origin; they cannot read this site's
+  cookies, storage or pages.
+- `allow`: only fullscreen, autoplay, clipboard-write, encrypted-media, picture-in-picture, accelerometer, gyroscope
+  and web-share pass through. Camera, microphone, location, payment, USB and similar are dropped (and the site's
+  Permissions-Policy already disables camera, microphone and geolocation).
+- `referrerpolicy="strict-origin-when-cross-origin"`, `loading="lazy"`.
+- Embed code is never inserted as HTML. The snippet is read in the editor; only the iframe's address, title,
+  width/height and filtered `allow` are stored and rendered. Scripts and other markup are discarded.
+
+**The "Check embedding" request** (`src/lib/embed-check.ts`, admin only) protects against SSRF:
+- https on port 443 only, no credentials, host must be on the approved list;
+- every DNS answer must be a public address (private, loopback, link-local incl. 169.254.169.254, CGNAT,
+  multicast, reserved and documentation ranges refused, IPv4 and IPv6, including IPv4-mapped and NAT64 forms);
+- the check runs inside the connection's own DNS lookup, so the socket only connects to the verified address
+  (no DNS-rebinding gap);
+- redirects are followed manually, at most 5, each re-validated; a redirect to an unapproved host or to
+  `http:` is reported, not followed; a Google sign-in redirect is reported as "needs a sign-in";
+- headers only (the body is never read), 6-second limit, no cookies sent.
+It reads `X-Frame-Options` and enforced `Content-Security-Policy: frame-ancestors` (which takes precedence, as in
+browsers) for `www.kydmasong.net`. Tests: `npm run test:embed`.
+
+**Honest limits.** Browsers do not tell a page when a framed site refuses to load, so the public page relies on the
+stored check result: *blocked* and *needs a sign-in* show an "Open in a new tab" card; *could not check* shows the
+frame plus the link. A website can change its rules after the check; re-check if an embed goes blank. A site that
+allows only specific partner domains may show as blocked even if it would allow a Deploy Preview, or the reverse.
+
+**Testing on a Deploy Preview.** Previews use the production database. Test embeds on a new **draft** page and delete
+it afterwards. Saving Settings on a preview writes the live settings. The current live code ignores the approved list,
+and saving Settings on the live admin before this branch is released drops it again (the defaults then apply).
+
+## 12. Pages other sites may frame (RespoTester)
+
+**What it does.** `src/lib/frame-ancestors.ts` lists the only origin allowed to frame this site
+(`https://responsive.ktmedu.dev`, KTM EduTech RespoTester) and the exact public pages it may frame (approved by Kyd,
+8 Dec 2026): `/`, `/about`, `/mission-and-vision`, `/skills`, `/services`, `/resources`, `/education`,
+`/work-experience`, `/publications`, `/projects` and each existing project page, `/blog` and the existing blog post.
+
+| Pages | Content-Security-Policy | X-Frame-Options |
+|---|---|---|
+| Approved pages | `frame-ancestors 'self' https://responsive.ktmedu.dev` | not sent (it cannot name another site and would contradict the CSP) |
+| Everything else: `/admin/*`, `/api/*`, `/contact-us`, legal pages, 404s, new CMS pages | `frame-ancestors 'self'` (unchanged) | `SAMEORIGIN` (unchanged) |
+
+- **Exact paths only.** A new project, blog post or page is *not* embeddable until it is added to the list in a
+  reviewed pull request (and released, which costs a production deploy). There are no wildcards.
+- **How the headers are built.** `next.config.ts` has one rule for every path *except* the approved ones (a negative
+  look-ahead built from the list) and one rule per approved path, so exactly one Content-Security-Policy applies to
+  any address. Next.js matches these case-insensitively: `/About` gets the same headers as `/about` because it is
+  the same page. Encoded spellings (`/%61bout`), `.rsc` and other suffixes get the strict headers.
+- **Whole chain checked.** Browsers check `frame-ancestors` against every page above the frame. A site that frames
+  RespoTester (including Google Sites) therefore cannot show these pages through it.
+- **Links inside a frame.** `src/components/site/FramedLinkGuard.tsx` runs only when the site is framed: links to
+  pages that are not approved open in a new tab, because Next.js page changes inside a frame would otherwise skip the
+  header check. The headers remain the real protection.
+- **The build stops** if the list contains a non-https or wildcard origin, a malformed path, a duplicate, or a path
+  that must never be embeddable (`/admin`, `/api`, `/contact-us`, legal pages).
+
+**Tests.** `npm run build && npm run test:frames` checks the rules Next.js compiled into `.next/routes-manifest.json`
+for every approved path and for blocked paths and bypass attempts. On a Deploy Preview, check real headers with
+`curl -sI https://<preview>/about | grep -i -E "content-security|x-frame"`.
+
+**Adding a page or an origin.** Edit `frame-ancestors.ts`, add the path to RespoTester's allowlist too (otherwise it
+shows the page as not approved), run the checks above, and open a pull request for Kyd's approval.
+
+**Rollback.** Revert the pull request (or publish the previous deploy in Netlify). Every page then returns to
+`frame-ancestors 'self'` plus `X-Frame-Options: SAMEORIGIN`.

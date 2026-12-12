@@ -31,6 +31,12 @@ dashboard). Tick each when done.
 - [ ] `/sitemap.xml` and `/robots.txt` are correct; a random URL shows the 404 page
 - [ ] No errors in the browser console
 
+### Framing (RespoTester, docs/DEPLOYMENT.md section 12)
+- [ ] `npm run build && npm run test:frames` passes
+- [ ] `curl -sI` on an approved page shows `frame-ancestors 'self' https://responsive.ktmedu.dev` and no X-Frame-Options
+- [ ] `curl -sI` on `/admin/login`, `/contact-us` and a 404 shows `frame-ancestors 'self'` and `X-Frame-Options: SAMEORIGIN`
+- [ ] In RespoTester, approved pages load; `/contact-us` stays blank (refused); a link to it from inside the frame opens a new tab
+
 ### Contact form
 - [ ] Submitting with empty fields shows inline errors and keeps typed values
 - [ ] A valid message shows the success state and appears in **Admin → Enquiries**

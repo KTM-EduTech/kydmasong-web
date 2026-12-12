@@ -2,6 +2,8 @@
 import { z } from "zod";
 import { assertAdmin } from "@/lib/auth";
 import { SECTION_BY_TYPE } from "@/lib/sections";
+import { validateSections } from "@/lib/section-validate";
+import { isMissingTableError, parseTemplate } from "@/lib/templates";
 import { dbError, logActivity, refreshSite, slugify, type ActionResult } from "@/lib/admin/util";
 
 const slugRe = /^[a-z0-9]+(-[a-z0-9]+)*(\/[a-z0-9]+(-[a-z0-9]+)*)*$/;
@@ -35,7 +37,7 @@ const sectionSchema = z.object({
 
 const nul = (v: string | null | undefined) => (v && v.trim() ? v.trim() : null);
 
-export async function createPage(input: { title: string; slug?: string }): Promise<ActionResult<{ id: string }>> {
+export async function createPage(input: { title: string; slug?: string; templateId?: string | null }): Promise<ActionResult<{ id: string }>> {
   const ctx = await assertAdmin();
   const title = input.title.trim();
   if (!title) return { ok: false, error: "Title is required" };
@@ -43,19 +45,31 @@ export async function createPage(input: { title: string; slug?: string }): Promi
   if (!slugRe.test(slug) || RESERVED.has(slug) || slug.startsWith("admin") || slug.startsWith("api/")) {
     return { ok: false, error: "That URL is reserved or invalid. Choose another slug." };
   }
+  // Starting from a page template copies its sections only; title, address and SEO fields are the new page's own.
+  let sections: { type: string; label: string | null; data: Record<string, unknown>; visible: boolean }[] = [{ type: "page_header", label: null, data: { heading: title }, visible: true }];
+  if (input.templateId) {
+    if (!z.string().uuid().safeParse(input.templateId).success) return { ok: false, error: "Unknown template." };
+    const { data: row, error } = await ctx.supabase.from("section_templates").select("id, kind, name, description, sections, updated_at").eq("id", input.templateId).maybeSingle();
+    if (error) return { ok: false, error: isMissingTableError(error) ? "Templates aren't set up on this database yet." : dbError(error) };
+    const template = parseTemplate(row);
+    if (!template || template.kind !== "page") return { ok: false, error: "That page template no longer exists. Choose another, or start blank." };
+    sections = template.sections;
+  }
   const { data, error } = await ctx.supabase
     .from("pages")
     .insert({ title, slug, status: "draft", updated_by: ctx.userId })
     .select("id")
     .single();
   if (error) return { ok: false, error: dbError(error) };
-  await ctx.supabase.from("page_sections").insert({
-    page_id: data.id,
-    type: "page_header",
-    data: { heading: title },
-    position: 0,
-  });
-  await logActivity(ctx, "created", "page", data.id, title);
+  const { error: secError } = await ctx.supabase.from("page_sections").insert(
+    sections.map((sec, position) => ({ page_id: data.id, type: sec.type, label: sec.label, data: sec.data, visible: sec.visible, position })),
+  );
+  if (secError) {
+    // Don't leave a half-made page behind.
+    await ctx.supabase.from("pages").delete().eq("id", data.id);
+    return { ok: false, error: dbError(secError) };
+  }
+  await logActivity(ctx, "created", "page", data.id, input.templateId ? `${title} (from a template)` : title);
   return { ok: true, data: { id: data.id } };
 }
 
@@ -79,6 +93,8 @@ export async function savePage(
   }
   const sections = z.array(sectionSchema).max(60).safeParse(sectionsInput);
   if (!sections.success) return { ok: false, error: sections.error.issues[0].message };
+  const contentError = validateSections(sections.data);
+  if (contentError) return { ok: false, error: contentError };
 
   const { data: existing } = await ctx.supabase.from("pages").select("status, published_at, slug").eq("id", id).single();
   if (existing?.slug === "home" && page.data.slug !== "home") return { ok: false, error: "The homepage slug cannot be changed." };

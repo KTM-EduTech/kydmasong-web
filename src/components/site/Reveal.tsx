@@ -12,6 +12,12 @@ export function Reveal({ children, className = "", as: Tag = "div", delay = 0 }:
   useEffect(() => {
     const el = ref.current;
     if (!el) return;
+    // The page is interactive: turn off the CSS failsafe that reveals everything after 3 s.
+    document.documentElement.setAttribute("data-reveal-ready", "");
+    if (typeof IntersectionObserver === "undefined") {
+      el.classList.add("is-visible");
+      return;
+    }
     const io = new IntersectionObserver(
       (entries) => {
         entries.forEach((e) => {

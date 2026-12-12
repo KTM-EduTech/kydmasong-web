@@ -1,9 +1,27 @@
 import "server-only";
 import { generateHTML } from "@tiptap/html/server";
 import sanitizeHtml from "sanitize-html";
+export { plainToDoc } from "./plain";
 import { richTextExtensions } from "./extensions";
 
 const ALLOWED_IFRAME_HOSTS = ["www.youtube-nocookie.com", "www.youtube.com", "read.bookcreator.com", "www.google.com"];
+/** Same sandbox as the Embed section (see EMBED_SANDBOX in lib/sections.ts). */
+const IFRAME_SANDBOX = "allow-scripts allow-same-origin allow-forms allow-popups allow-popups-to-escape-sandbox allow-presentation";
+
+/** Frames are allowed only for these exact uses: YouTube players, Book Creator books, Google Maps embeds. */
+export function isAllowedRichTextFrame(src: string | undefined): boolean {
+  let u: URL;
+  try {
+    u = new URL(src ?? "");
+  } catch {
+    return false;
+  }
+  if (u.protocol !== "https:") return false;
+  if (u.hostname === "www.youtube-nocookie.com" || u.hostname === "www.youtube.com") return u.pathname.startsWith("/embed/");
+  if (u.hostname === "read.bookcreator.com") return true;
+  if (u.hostname === "www.google.com") return u.pathname.startsWith("/maps/embed");
+  return false;
+}
 
 export function sanitize(html: string): string {
   return sanitizeHtml(html, {
@@ -15,9 +33,9 @@ export function sanitize(html: string): string {
     allowedAttributes: {
       a: ["href", "target", "rel"],
       img: ["src", "alt", "title", "width", "height", "data-align", "loading"],
-      iframe: ["src", "width", "height", "allow", "allowfullscreen", "title", "loading"],
+      iframe: ["src", "width", "height", "allow", "allowfullscreen", "title", "loading", "sandbox", "referrerpolicy"],
       aside: ["data-callout", "class"],
-      div: ["data-youtube-video", "class"],
+      div: ["data-youtube-video"],
       th: ["colspan", "rowspan"],
       td: ["colspan", "rowspan"],
       p: ["style"],
@@ -26,9 +44,12 @@ export function sanitize(html: string): string {
       h4: ["style"],
       "*": [],
     },
+    // Only the callout's own class; no free classes (they could restyle or cover the page).
+    allowedClasses: { aside: ["rt-callout"] },
     allowedStyles: { "*": { "text-align": [/^(left|right|center|justify)$/] } },
     allowedSchemes: ["http", "https", "mailto", "tel"],
     allowedIframeHostnames: ALLOWED_IFRAME_HOSTS,
+    exclusiveFilter: (frame) => frame.tag === "iframe" && !isAllowedRichTextFrame(frame.attribs.src),
     transformTags: {
       a: (tagName, attribs) => {
         const href = attribs.href ?? "#";
@@ -37,6 +58,17 @@ export function sanitize(html: string): string {
         return { tagName, attribs: out };
       },
       img: (tagName, attribs) => ({ tagName, attribs: { ...attribs, loading: "lazy" } }),
+      // Fixed values: anything stored in the document is replaced.
+      iframe: (tagName, attribs) => ({
+        tagName,
+        attribs: {
+          ...attribs,
+          title: attribs.title || "Embedded video", // frames need an accessible name
+          sandbox: IFRAME_SANDBOX,
+          referrerpolicy: "strict-origin-when-cross-origin",
+          loading: "lazy",
+        },
+      }),
     },
   });
 }
@@ -59,4 +91,10 @@ export function plainToHtml(text: string | null | undefined): string {
     .split(/\n\s*\n/)
     .map((p) => `<p>${sanitizeHtml(p.trim(), { allowedTags: [], allowedAttributes: {} }).replace(/\n/g, "<br/>")}</p>`)
     .join("");
+}
+
+/** A field that may hold rich text (saved by the editor) or older plain text: both become safe HTML. */
+export function richOrPlainHtml(value: unknown): string {
+  if (typeof value === "string") return plainToHtml(value);
+  return renderRichText(value);
 }

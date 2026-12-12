@@ -1,4 +1,5 @@
 import { z } from "zod";
+import { DEFAULT_EMBED_DOMAINS, MAX_EMBED_DOMAINS, isFrameAllowedHost, normaliseDomain } from "./embeds";
 
 const url = z.string().trim().url().or(z.literal(""));
 
@@ -26,6 +27,9 @@ export const settingsSchema = z.object({
   primary_location_lng: z.number().min(-180).max(180).nullable().default(null),
   map_query: z.string().trim().max(200).default(""),
   current_location_label: z.string().trim().max(120).default(""),
+  current_location_lat: z.number().min(-90).max(90).nullable().default(null),
+  current_location_lng: z.number().min(-180).max(180).nullable().default(null),
+  current_map_query: z.string().trim().max(200).default(""),
   social: z
     .array(z.object({ platform: z.string().trim().min(1).max(30), url: z.string().trim().url() }))
     .max(12)
@@ -37,6 +41,13 @@ export const settingsSchema = z.object({
   blog_enabled: z.boolean().default(false),
   enquiry_types: z.array(z.string().trim().min(1).max(60)).min(1).max(12).default(["General enquiry"]),
   privacy_policy_url: z.string().trim().max(300).default(""),
+  /** Hosts that Website embed and Embed code sections may show (exact host names, no wildcards). */
+  // Hosts outside the security allowlist (frame-hosts.ts) are dropped, not saved: they could never be shown.
+  embed_domains: z
+    .array(z.string().refine((d) => normaliseDomain(d) === d, "Enter a host name such as sites.google.com"))
+    .max(MAX_EMBED_DOMAINS)
+    .transform((list) => list.filter((d) => isFrameAllowedHost(d)))
+    .default(DEFAULT_EMBED_DOMAINS),
 });
 
 export type SiteSettings = z.infer<typeof settingsSchema>;

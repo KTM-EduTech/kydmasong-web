@@ -4,6 +4,12 @@ import { ArrowUpRight } from "@/components/icons";
 
 type S = { id: string; name: string; category: string; description: string | null; url: string | null };
 
+/** A valid, unique HTML id for a category heading (names can contain spaces and symbols). */
+export function skillsHeadingId(cat: string, categories: string[]): string {
+  const slug = cat.toLowerCase().normalize("NFKD").replace(/[^a-z0-9]+/g, "-").replace(/^-+|-+$/g, "") || "category";
+  return `skills-${slug}-${categories.indexOf(cat) + 1}`;
+}
+
 export function SkillsFilter({ skills }: { skills: S[] }) {
   const categories = useMemo(() => [...new Set(skills.map((s) => s.category))], [skills]);
   const [active, setActive] = useState<string>("All");
@@ -27,8 +33,8 @@ export function SkillsFilter({ skills }: { skills: S[] }) {
       </div>
       <div className="space-y-14">
         {shown.map((cat) => (
-          <section key={cat} aria-labelledby={`skills-${cat}`}>
-            <h3 id={`skills-${cat}`} className="h3 mb-5 flex items-center gap-3">
+          <section key={cat} aria-labelledby={skillsHeadingId(cat, categories)}>
+            <h3 id={skillsHeadingId(cat, categories)} className="h3 mb-5 flex items-center gap-3">
               <span className="h-2.5 w-2.5 rounded-full bg-gold" aria-hidden />
               {cat}
             </h3>
