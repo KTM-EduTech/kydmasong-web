@@ -3,6 +3,8 @@ import { Footer } from "@/components/site/Footer";
 import { FramedLinkGuard } from "@/components/site/FramedLinkGuard";
 import { getNav, getSettings, isPreview } from "@/lib/data";
 import Link from "next/link";
+import { StructuredData } from "@/components/site/StructuredData";
+import { siteStructuredData } from "@/lib/seo/structured-data";
 
 export default async function SiteLayout({ children }: { children: React.ReactNode }) {
   const [settings, menus, preview] = await Promise.all([getSettings(), getNav(), isPreview()]);
@@ -28,6 +30,7 @@ export default async function SiteLayout({ children }: { children: React.ReactNo
       </main>
       <Footer settings={settings} menus={menus} />
       <FramedLinkGuard />
+      <StructuredData data={siteStructuredData(settings)} />
     </>
   );
 }

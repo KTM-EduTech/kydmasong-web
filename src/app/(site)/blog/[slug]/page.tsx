@@ -4,6 +4,9 @@ import { notFound } from "next/navigation";
 import { ArrowLeft } from "@/components/icons";
 import { getArticleBySlug, getPublishedArticleSlugs, getSettings, isPreview } from "@/lib/data";
 import { mediaUrl } from "@/lib/media";
+import { OWNER } from "@/lib/seo/identity";
+import { robotsFor } from "@/lib/seo/indexing";
+import { siteOpenGraph } from "@/lib/seo/social";
 import { renderRichText } from "@/lib/richtext/render";
 import { MediaImage } from "@/components/blocks/MediaImage";
 
@@ -22,12 +25,21 @@ export async function generateMetadata({ params }: Props): Promise<Metadata> {
   const r = await getArticleBySlug((await params).slug);
   if (!r) return {};
   const img = r.article.featured_image_id ? r.media[r.article.featured_image_id] : undefined;
+  const s = await getSettings();
   return {
     title: r.article.seo_title || r.article.title,
     description: r.article.seo_description || r.article.excerpt || undefined,
     alternates: { canonical: `/blog/${r.article.slug}` },
-    robots: r.article.status !== "published" ? { index: false } : undefined,
-    openGraph: { type: "article", publishedTime: r.article.published_at ?? undefined, images: img ? [mediaUrl(img)] : undefined },
+    robots: robotsFor(r.article.status !== "published" ? { index: false } : undefined),
+    openGraph: siteOpenGraph(s, {
+      type: "article",
+      title: r.article.seo_title || r.article.title,
+      description: r.article.seo_description || r.article.excerpt || undefined,
+      url: `/blog/${r.article.slug}`,
+      publishedTime: r.article.published_at ?? undefined,
+      authors: [OWNER.url],
+      images: img ? [mediaUrl(img)] : undefined,
+    }),
   };
 }
 

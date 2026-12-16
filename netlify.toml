@@ -10,3 +10,15 @@
 
 # Deploy previews and branch deploys do not use Netlify credits; production deploys do (15 each).
 # Content edits in /admin never need a deploy.
+
+# Tells the app which kind of deploy it is (read by src/lib/seo/indexing.ts, inlined at build time).
+# Deploy Previews and branch deploys are always kept out of search engines. Production is indexable
+# unless NEXT_PUBLIC_NOINDEX=1 is set in Netlify's Production context (Kyd's switch).
+[context.production.environment]
+  NEXT_PUBLIC_DEPLOY_CONTEXT = "production"
+
+[context.deploy-preview.environment]
+  NEXT_PUBLIC_DEPLOY_CONTEXT = "deploy-preview"
+
+[context.branch-deploy.environment]
+  NEXT_PUBLIC_DEPLOY_CONTEXT = "branch-deploy"
