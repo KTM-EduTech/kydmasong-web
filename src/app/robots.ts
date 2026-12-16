@@ -1,4 +1,5 @@
 import type { MetadataRoute } from "next";
+import { isSiteNoindex } from "@/lib/seo/indexing";
 
 const SITE_URL = process.env.NEXT_PUBLIC_SITE_URL ?? "https://www.kydmasong.net";
 
@@ -10,8 +11,8 @@ const AI_TRAINING_BOTS = [
 ];
 
 export default function robots(): MetadataRoute.Robots {
-  // Staging / temporary deployments: keep the whole site out of search engines.
-  if (process.env.NEXT_PUBLIC_NOINDEX === "1") {
+  // Deploy Previews and branch deploys always; production only while NEXT_PUBLIC_NOINDEX=1 is set.
+  if (isSiteNoindex()) {
     return { rules: [{ userAgent: "*", disallow: "/" }] };
   }
   return {

@@ -3,6 +3,8 @@ import { notFound, permanentRedirect, redirect } from "next/navigation";
 import { SectionRenderer } from "@/components/blocks/Blocks";
 import { findRedirect, getMediaForSections, getMediaMap, getPageBySlug, getPublishedPageSlugs, getSettings } from "@/lib/data";
 import { mediaUrl } from "@/lib/media";
+import { robotsFor } from "@/lib/seo/indexing";
+import { siteOpenGraph } from "@/lib/seo/social";
 
 type Props = { params: Promise<{ slug?: string[] }> };
 
@@ -28,13 +30,13 @@ export async function generateMetadata({ params }: Props): Promise<Metadata> {
     title: slug === "home" ? { absolute: page.seo_title || s.seo_default_title } : page.seo_title || page.title,
     description: page.seo_description || s.seo_default_description || undefined,
     alternates: { canonical: page.canonical_url || path },
-    robots: page.noindex || page.status !== "published" ? { index: false, follow: false } : undefined,
-    openGraph: {
+    robots: robotsFor(page.noindex || page.status !== "published" ? { index: false, follow: false } : undefined),
+    openGraph: siteOpenGraph(s, {
       title: page.seo_title || page.title,
-      description: page.seo_description || undefined,
-      url: path,
-      images: og ? [mediaUrl(og)] : s.seo_og_image_url ? [s.seo_og_image_url] : undefined,
-    },
+      description: page.seo_description || s.seo_default_description || undefined,
+      url: page.canonical_url || path,
+      images: og ? [mediaUrl(og)] : undefined,
+    }),
   };
 }
 

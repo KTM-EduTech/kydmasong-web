@@ -2,8 +2,10 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import { ArrowLeft, ArrowUpRight } from "@/components/icons";
-import { getProjectBySlug, getPublishedProjectSlugs } from "@/lib/data";
+import { getProjectBySlug, getPublishedProjectSlugs, getSettings } from "@/lib/data";
 import { mediaUrl } from "@/lib/media";
+import { robotsFor } from "@/lib/seo/indexing";
+import { siteOpenGraph } from "@/lib/seo/social";
 import { renderRichText } from "@/lib/richtext/render";
 import { Lightbox } from "@/components/blocks/Lightbox";
 import { MediaThumb, lightboxItem } from "@/components/blocks/ImageView";
@@ -21,12 +23,18 @@ export async function generateMetadata({ params }: Props): Promise<Metadata> {
   const r = await getProjectBySlug((await params).slug);
   if (!r) return {};
   const cover = r.project.cover_id ? r.media[r.project.cover_id] : undefined;
+  const s = await getSettings();
   return {
     title: r.project.seo_title || r.project.title,
     description: r.project.seo_description || r.project.summary || undefined,
     alternates: { canonical: `/projects/${r.project.slug}` },
-    robots: r.project.status !== "published" ? { index: false } : undefined,
-    openGraph: { images: cover ? [mediaUrl(cover)] : undefined },
+    robots: robotsFor(r.project.status !== "published" ? { index: false } : undefined),
+    openGraph: siteOpenGraph(s, {
+      title: r.project.seo_title || r.project.title,
+      description: r.project.seo_description || r.project.summary || undefined,
+      url: `/projects/${r.project.slug}`,
+      images: cover ? [mediaUrl(cover)] : undefined,
+    }),
   };
 }
 

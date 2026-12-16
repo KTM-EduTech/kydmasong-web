@@ -1,6 +1,9 @@
 import type { Metadata, Viewport } from "next";
 import localFont from "next/font/local";
 import { getSettings } from "@/lib/data";
+import { OWNER } from "@/lib/seo/identity";
+import { NOINDEX, isSiteNoindex } from "@/lib/seo/indexing";
+import { TWITTER_CARD, siteOpenGraph } from "@/lib/seo/social";
 import "@fortawesome/fontawesome-svg-core/styles.css";
 import "./globals.css";
 
@@ -35,13 +38,13 @@ export async function generateMetadata(): Promise<Metadata> {
     metadataBase: new URL(SITE_URL),
     title: { default: s.seo_default_title, template: s.seo_title_template },
     description: s.seo_default_description || undefined,
-    robots: process.env.NEXT_PUBLIC_NOINDEX === "1" ? { index: false, follow: false } : undefined,
+    robots: isSiteNoindex() ? NOINDEX : undefined,
+    authors: [{ name: OWNER.name, url: OWNER.url }],
+    creator: OWNER.name,
+    publisher: OWNER.name,
     icons: s.favicon_url ? { icon: s.favicon_url, apple: s.favicon_url } : undefined,
-    openGraph: {
-      siteName: s.site_name,
-      type: "website",
-      images: s.seo_og_image_url ? [s.seo_og_image_url] : undefined,
-    },
+    openGraph: siteOpenGraph(s),
+    twitter: TWITTER_CARD,
   };
 }
 
