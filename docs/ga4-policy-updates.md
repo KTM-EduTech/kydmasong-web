@@ -11,9 +11,11 @@ This wording is a draft, not legal advice.
 | Decision | Setting in the script | Options |
 |---|---|---|
 | Consent | `v_consent` | `banner` or `no-banner` |
-| GA4 data retention (Admin → Data retention) | `v_retention` | `2 months` or `14 months` |
+| GA4 event data retention (Admin → Data retention) | `v_event` | `2 months` or `14 months` (showed 2 months on 17 Dec 2026) |
+| GA4 user data retention (same page) | `v_user` | `2 months` or `14 months` (showed 14 months) |
+| Reset on new user activity (same page) | `v_reset` | `true` or `false` (showed on) |
 
-The script stops without changing anything until both are set.
+The script stops without changing anything until all four are set.
 
 ## Wording that depends on the consent decision
 
@@ -34,7 +36,7 @@ The script stops without changing anything until both are set.
 | 5 | Adds "Understand how visitors use our website." |
 | 6 | Adds the visitor-choice wording above. With `banner`, it replaces "If website cookie-preference controls are provided…" |
 | 9 | Adds "Google may process Google Analytics data outside Thailand." |
-| 10 | Adds the cookie lifetime and the GA4 retention period |
+| 10 | Adds the cookie lifetime and the GA4 retention periods |
 
 ## Privacy Policy
 
@@ -45,13 +47,13 @@ The script stops without changing anything until both are set.
 | 7.5 | Replaces "may be considered or configured" with what is used, the visitor-choice wording, and "We do not currently use Google Tag Manager." |
 | 8 | Says Google Analytics uses cookies, and points to Section 7.5 |
 | 10 | Adds "Google may process Google Analytics data outside Thailand." |
-| 11 | Adds the GA4 retention period to the table |
+| 11 | Adds the GA4 retention periods to the table |
 
 Both policies get a new "Last Updated" date: the day the script runs. The "Effective Date" is not changed.
 
 ## When it is time to publish
 
-1. Set `v_consent` and `v_retention` in the script.
+1. Set `v_consent`, `v_event`, `v_user` and `v_reset` in the script.
 2. Save a copy of the current text, in case it needs to be restored:
    `select id, data from public.page_sections where id in ('ad2919ec-2e56-4479-b202-bc7705171f9a', 'b28a7753-5bad-4888-8983-cb3d714ad9e2');`
 3. Run the script in the Supabase SQL editor for the **production** project `kydmasong-web`. It will not match the staging copy.

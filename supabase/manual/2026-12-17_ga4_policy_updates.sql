@@ -3,7 +3,7 @@
 -- Wording and steps: docs/ga4-policy-updates.md.
 --
 -- Run only when Kyd has approved the wording and GA4 is about to be switched on.
--- Fill in the two settings below first: the script stops without changing anything until they are set.
+-- Fill in the settings below first: the script stops without changing anything until they are set.
 -- It also stops if either policy has been edited since 2026-12-17, so newer CMS edits are never overwritten.
 
 begin;
@@ -32,13 +32,17 @@ $$ select jsonb_set(doc, array[i::text, 'content'], (doc->i->'content') || jsonb
 
 do $do$
 declare
-  -- ===== SET THESE TWO =====================================================
+  -- ===== SET ALL FOUR ======================================================
   v_consent   text := 'TO DECIDE';   -- 'banner' or 'no-banner'
-  v_retention text := 'TO CONFIRM';  -- from GA4 > Admin > Data retention: '2 months' or '14 months'
+  -- From GA4 > Admin > Data retention. On 2026-12-17 it showed: event '2 months', user '14 months', reset on.
+  v_event     text := 'TO CONFIRM';  -- '2 months' or '14 months'
+  v_user      text := 'TO CONFIRM';  -- '2 months' or '14 months'
+  v_reset     boolean := null;       -- true if "Reset on new user activity" is on, otherwise false
   -- =========================================================================
   c_cookie  constant uuid := 'ad2919ec-2e56-4479-b202-bc7705171f9a';
   c_privacy constant uuid := 'b28a7753-5bad-4888-8983-cb3d714ad9e2';
   v_today   text := to_char(now() at time zone 'Asia/Bangkok', 'FMDD FMMonth YYYY');
+  v_keep    text;
   v_choice  text;
   v_basis   text;
   d jsonb;
@@ -46,9 +50,11 @@ begin
   if v_consent not in ('banner', 'no-banner') then
     raise exception 'Set v_consent to banner or no-banner first. Nothing was changed.';
   end if;
-  if v_retention not in ('2 months', '14 months') then
-    raise exception 'Set v_retention to the value shown in GA4 first. Nothing was changed.';
+  if v_event not in ('2 months', '14 months') or v_user not in ('2 months', '14 months') or v_reset is null then
+    raise exception 'Set v_event, v_user and v_reset to match GA4 first. Nothing was changed.';
   end if;
+  v_keep := 'Event data: ' || v_event || '. User-level data: ' || v_user
+    || case when v_reset then ', restarting each time you visit.' else '.' end;
 
   if v_consent = 'banner' then
     v_choice := 'Google Analytics is switched off until you accept analytics cookies. You can refuse, and you can change your choice at any time using the cookie settings on our website.';
@@ -64,7 +70,7 @@ begin
   if d is null then raise exception 'Cookie Policy has changed since 2026-12-17. Nothing was changed.'; end if;
 
   -- 10. Retention
-  d := pg_temp.splice(d, 74, 73, pg_temp.p('Google Analytics cookies remain for up to two years unless you delete them sooner. User-level and event-level data held in Google Analytics is kept for ' || v_retention || '.'));
+  d := pg_temp.splice(d, 74, 73, pg_temp.p('Google Analytics cookies remain for up to two years unless you delete them sooner. Retention in Google Analytics: ' || v_keep));
   -- 9. International transfers
   d := pg_temp.splice(d, 69, 68, pg_temp.p('Google may process Google Analytics data outside Thailand.'));
   -- 6. Consent
@@ -99,7 +105,7 @@ begin
   if d is null then raise exception 'Privacy Policy has changed since 2026-12-17. Nothing was changed.'; end if;
 
   -- 11. Retention table
-  d := pg_temp.add_child(d, 90, pg_temp.tr('Google Analytics user-level and event-level data', v_retention));
+  d := pg_temp.add_child(d, 90, pg_temp.tr('Google Analytics data', v_keep));
   -- 10. International transfers
   d := pg_temp.splice(d, 85, 84, pg_temp.p('Google may process Google Analytics data outside Thailand.'));
   -- 8. Cookies
