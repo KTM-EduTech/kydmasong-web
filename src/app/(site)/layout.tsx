@@ -1,5 +1,6 @@
 import { Header } from "@/components/site/Header";
 import { Footer } from "@/components/site/Footer";
+import { GoogleAnalytics } from "@/components/site/GoogleAnalytics";
 import { FramedLinkGuard } from "@/components/site/FramedLinkGuard";
 import { getNav, getSettings, isPreview } from "@/lib/data";
 import Link from "next/link";
@@ -29,6 +30,7 @@ export default async function SiteLayout({ children }: { children: React.ReactNo
         {children}
       </main>
       <Footer settings={settings} menus={menus} />
+      {!preview && <GoogleAnalytics />}
       <FramedLinkGuard />
       <StructuredData data={siteStructuredData(settings)} />
     </>

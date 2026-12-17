@@ -21,11 +21,11 @@ const supabaseHost = (() => {
 const isDev = process.env.NODE_ENV !== "production";
 const cspWith = (frameAncestors: string) => [
   "default-src 'self'",
-  `script-src 'self' 'unsafe-inline' https://www.google.com https://www.gstatic.com${isDev ? " 'unsafe-eval'" : ""}`,
+  `script-src 'self' 'unsafe-inline' https://www.google.com https://www.gstatic.com https://www.googletagmanager.com${isDev ? " 'unsafe-eval'" : ""}`,
   "style-src 'self' 'unsafe-inline'",
   "img-src 'self' data: blob: https:",
   "font-src 'self' data:",
-  `connect-src 'self' https://${supabaseHost} wss://${supabaseHost}`,
+  `connect-src 'self' https://${supabaseHost} wss://${supabaseHost} https://www.googletagmanager.com https://*.google-analytics.com https://*.google.com`,
   // Frames: only the trusted hosts in src/lib/frame-hosts.ts (Settings can switch them on or off, never add others).
   frameSrcDirective(),
   // Who may frame this page: see src/lib/frame-ancestors.ts.
