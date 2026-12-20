@@ -1,6 +1,6 @@
 "use client";
 import { useState } from "react";
-import { ArrowLeftToLine, ArrowRightToLine, Plus, Save, Trash2 } from "@/components/icons";
+import { ArrowLeftToLine, ArrowRightToLine, CheckCircle2, Plus, Save, Trash2 } from "@/components/icons";
 import clsx from "clsx";
 import { saveMenu } from "@/app/admin/actions/site";
 import type { NavItem } from "@/lib/types";
@@ -69,6 +69,8 @@ export function NavEditor({ items, pages }: { items: NavItem[]; pages: PageOpt[]
   const [selected, setSelected] = useState<string | null>(null);
   const [dirty, setDirty] = useState(false);
   const [saving, setSaving] = useState(false);
+  /** Time of the last successful save; shown next to the button until the next edit. */
+  const [savedAt, setSavedAt] = useState<Date | null>(null);
   const toast = useToast();
   const confirm = useConfirm();
   useUnsavedWarning(dirty);
@@ -81,6 +83,7 @@ export function NavEditor({ items, pages }: { items: NavItem[]; pages: PageOpt[]
   const setList = (next: Item[]) => {
     setLists((l) => ({ ...l, [menu]: next }));
     setDirty(true);
+    setSavedAt(null);
   };
   const upd = (id: string, patch: Partial<Item>) => setList(list.map((i) => (i.id === id ? { ...i, ...patch } : i)));
 
@@ -104,6 +107,7 @@ export function NavEditor({ items, pages }: { items: NavItem[]; pages: PageOpt[]
     setSaving(false);
     if (!r.ok) return toast("error", r.error);
     setDirty(false);
+    setSavedAt(new Date());
     toast("ok", "Menu saved. The website is updated.");
   };
 
@@ -116,9 +120,21 @@ export function NavEditor({ items, pages }: { items: NavItem[]; pages: PageOpt[]
         title="Navigation"
         description="Edit the header and footer menus. Drag to reorder; indent an item to put it in a dropdown. In the main menu, indent a dropdown item once more to turn its parent into a mega menu column."
         actions={
-          <Button onClick={save} disabled={saving || !dirty}>
-            <Save size={16} /> {saving ? "Saving…" : "Save menu"}
-          </Button>
+          <div className="flex flex-wrap items-center gap-3">
+            <Button onClick={save} disabled={saving || !dirty}>
+              <Save size={16} /> {saving ? "Saving…" : "Save menu"}
+            </Button>
+            {/* Saving can take several seconds (database + website refresh), so the result stays visible. */}
+            <span role="status" aria-live="polite" className="text-sm text-muted">
+              {saving ? (
+                "Saving and updating the website. This can take up to 15 seconds."
+              ) : savedAt && !dirty ? (
+                <span className="inline-flex items-center gap-1.5 font-semibold text-ink">
+                  <CheckCircle2 size={14} aria-hidden /> Saved at {savedAt.toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" })}. The website is updated.
+                </span>
+              ) : null}
+            </span>
+          </div>
         }
       />
       <div className="mb-5 flex flex-wrap gap-2" role="tablist">

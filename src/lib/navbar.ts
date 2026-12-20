@@ -92,11 +92,85 @@ const COLOUR_VARS: Record<keyof NavbarColours, string> = {
   panel_heading: "--mega-heading",
 };
 
-const colourDecls = (c: NavbarColours) =>
-  (Object.keys(COLOUR_VARS) as (keyof NavbarColours)[])
-    .filter((k) => /^#[0-9a-fA-F]{6}$/.test(c[k]))
-    .map((k) => `${COLOUR_VARS[k]}:${c[k]}`)
-    .join(";");
+const isHex = (v: string) => /^#[0-9a-fA-F]{6}$/.test(v);
+
+/**
+ * Colours that fall back to another override when left empty, so a single "Link text" colour is
+ * enough on a custom bar: hover, current-page link and the bar tools (theme toggle, menu/close
+ * icons, site name) follow it unless they have their own colour.
+ */
+export function effectiveOverrides(c: NavbarColours): NavbarColours {
+  const out = { ...c };
+  if (!isHex(out.text_hover) && isHex(c.text)) out.text_hover = c.text;
+  if (!isHex(out.text_active) && isHex(c.text)) out.text_active = c.text;
+  return out;
+}
+
+const colourDecls = (input: NavbarColours) => {
+  const c = effectiveOverrides(input);
+  const decls = (Object.keys(COLOUR_VARS) as (keyof NavbarColours)[])
+    .filter((k) => isHex(c[k]))
+    .map((k) => `${COLOUR_VARS[k]}:${c[k]}`);
+  // Bar tools (theme toggle, mobile menu/close icons, site name): current-page colour, else link text.
+  const tool = isHex(c.text_active) ? c.text_active : c.text;
+  if (isHex(tool)) decls.push(`--nav-tool:${tool}`);
+  return decls.join(";");
+};
+
+/* ------------------------------------------------------------- Contrast check
+ * Used by the Settings card to warn (never block) when overridden colours are hard to read.
+ * Defaults mirror the tokens in globals.css; translucent defaults are blended over their background.
+ */
+type Rgba = { r: number; g: number; b: number; a: number };
+const rgb = (hex: string, a = 1): Rgba => ({ r: parseInt(hex.slice(1, 3), 16), g: parseInt(hex.slice(3, 5), 16), b: parseInt(hex.slice(5, 7), 16), a });
+const over = (fg: Rgba, bg: Rgba): Rgba => ({ r: fg.r * fg.a + bg.r * (1 - fg.a), g: fg.g * fg.a + bg.g * (1 - fg.a), b: fg.b * fg.a + bg.b * (1 - fg.a), a: 1 });
+const lum = ({ r, g, b }: Rgba) => {
+  const ch = (v: number) => ((v /= 255) <= 0.03928 ? v / 12.92 : ((v + 0.055) / 1.055) ** 2.4);
+  return 0.2126 * ch(r) + 0.7152 * ch(g) + 0.0722 * ch(b);
+};
+export const contrastRatio = (a: Rgba, b: Rgba) => {
+  const [hi, lo] = [lum(a), lum(b)].sort((x, y) => y - x);
+  return (hi + 0.05) / (lo + 0.05);
+};
+
+/** Stylesheet defaults (globals.css) as colours, per theme. */
+const DEFAULT_RGBA: Record<"light" | "dark", Record<keyof NavbarColours, Rgba>> = {
+  light: {
+    bg: rgb("#F7F7FB"), text: rgb("#232450", 0.72), text_hover: rgb("#232450"), text_active: rgb("#232450"), hover_bg: rgb("#EEEEF6"),
+    accent: rgb("#FEDC69"), border: rgb("#232450", 0.12), panel_bg: rgb("#FFFFFF"), panel_text: rgb("#232450", 0.72), panel_text_hover: rgb("#232450"), panel_heading: rgb("#232450"),
+  },
+  dark: {
+    bg: rgb("#14152F"), text: rgb("#F5F5FA", 0.74), text_hover: rgb("#F5F5FA"), text_active: rgb("#F5F5FA"), hover_bg: rgb("#1B1C3D"),
+    accent: rgb("#FEDC69"), border: rgb("#F5F5FA", 0.14), panel_bg: rgb("#232450"), panel_text: rgb("#F5F5FA", 0.74), panel_text_hover: rgb("#F5F5FA"), panel_heading: rgb("#F5F5FA"),
+  },
+};
+
+export type ContrastWarning = { mode: "light" | "dark"; text: string; ratio: number };
+
+/** Text below 4.5:1 (WCAG AA for normal text) against the background it sits on. */
+export function navbarContrastWarnings(n: Pick<NavbarSettings, "light" | "dark">, min = 4.5): ContrastWarning[] {
+  const out: ContrastWarning[] = [];
+  for (const mode of ["light", "dark"] as const) {
+    const c = effectiveOverrides(n[mode]);
+    const col = (k: keyof NavbarColours) => (isHex(c[k]) ? rgb(c[k]) : DEFAULT_RGBA[mode][k]);
+    const bar = col("bg");
+    const hoverBg = over(col("hover_bg"), bar);
+    const panel = col("panel_bg");
+    const pairs: [string, Rgba, Rgba][] = [
+      ["Link text on the bar background", col("text"), bar],
+      ["Link text on hover (on the hover highlight)", col("text_hover"), hoverBg],
+      ["Current page link on the bar background", col("text_active"), bar],
+      ["Panel links on the panel background", col("panel_text"), panel],
+      ["Panel links on hover / current on the panel background", col("panel_text_hover"), panel],
+      ["Mega menu column headings on the panel background", col("panel_heading"), panel],
+    ];
+    for (const [text, fg, bg] of pairs) {
+      const ratio = contrastRatio(over(fg, bg), bg);
+      if (ratio < min) out.push({ mode, text, ratio: Math.round(ratio * 10) / 10 });
+    }
+  }
+  return out;
+}
 
 /**
  * CSS that applies the CMS overrides on top of the globals.css defaults. Returns "" when nothing is

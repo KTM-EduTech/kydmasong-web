@@ -4,19 +4,19 @@
  * stylesheet default from the --nav-* tokens in src/app/globals.css. See src/lib/navbar.ts.
  */
 import { useState } from "react";
-import { RefreshCw } from "@/components/icons";
-import { NAVBAR_DEFAULTS, type NavbarColours, type NavbarSettings } from "@/lib/navbar";
+import { RefreshCw, AlertTriangle } from "@/components/icons";
+import { NAVBAR_DEFAULTS, navbarContrastWarnings, type NavbarColours, type NavbarSettings } from "@/lib/navbar";
 import { Button, Card, Field, Select, Toggle, inputCls } from "@/components/admin/ui";
 
 const COLOUR_FIELDS: { key: keyof NavbarColours; label: string; help?: string }[] = [
   { key: "bg", label: "Bar background", help: "Shown once the page scrolls (or always, if not transparent at top)." },
-  { key: "text", label: "Link text" },
+  { key: "text", label: "Link text", help: "Also used for hover, the current page and the bar icons, unless they have their own colour." },
   { key: "text_hover", label: "Link text on hover" },
-  { key: "text_active", label: "Current page link" },
+  { key: "text_active", label: "Current page link", help: "Also used for the theme toggle and the mobile menu / close icons." },
   { key: "hover_bg", label: "Hover highlight" },
   { key: "accent", label: "Accent (underline, column rule)" },
   { key: "border", label: "Borders" },
-  { key: "panel_bg", label: "Panel background", help: "Dropdowns and mega menus." },
+  { key: "panel_bg", label: "Panel background", help: "Desktop dropdowns and mega menus only. The mobile menu uses the bar colours above." },
   { key: "panel_text", label: "Panel links" },
   { key: "panel_text_hover", label: "Panel links on hover / current" },
   { key: "panel_heading", label: "Mega menu column headings" },
@@ -85,6 +85,7 @@ export function NavbarStyleCard({ value, onChange }: { value: NavbarSettings; on
   const [mode, setMode] = useState<"light" | "dark">("light");
   const set = <K extends keyof NavbarSettings>(k: K, v: NavbarSettings[K]) => onChange({ ...value, [k]: v });
   const setColour = (k: keyof NavbarColours, v: string) => onChange({ ...value, [mode]: { ...value[mode], [k]: v } });
+  const warnings = navbarContrastWarnings(value);
 
   return (
     <Card
@@ -160,6 +161,26 @@ export function NavbarStyleCard({ value, onChange }: { value: NavbarSettings; on
               ))}
             </div>
           </div>
+          <p className="text-sm text-muted">
+            Bar and link colours also apply to the mobile menu. Panel colours apply to the desktop dropdown and mega menu panels only.
+          </p>
+          {warnings.length > 0 && (
+            <div role="status" className="rounded-xl border border-orange-300 bg-orange-50 p-3 text-sm text-orange-950">
+              <p className="flex items-center gap-2 font-semibold">
+                <AlertTriangle size={14} aria-hidden /> Low contrast: some menu text may be hard to read
+              </p>
+              <ul className="mt-1 list-disc space-y-0.5 pl-5">
+                {warnings.map((w) => (
+                  <li key={`${w.mode}-${w.text}`}>
+                    <button type="button" className="text-left underline-offset-2 hover:underline" onClick={() => setMode(w.mode)}>
+                      {w.mode === "light" ? "Light" : "Dark"} mode: {w.text} ({w.ratio}:1, aim for at least 4.5:1)
+                    </button>
+                  </li>
+                ))}
+              </ul>
+              <p className="mt-1 text-xs">You can still save. The bar is slightly see-through, so the real result also depends on the page behind it.</p>
+            </div>
+          )}
           <div className="grid gap-4 sm:grid-cols-2">
             {COLOUR_FIELDS.map((f) => (
               <ColourField

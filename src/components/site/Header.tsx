@@ -13,6 +13,9 @@
  * - Look: the --nav-* / --mega-* tokens in src/app/globals.css (defaults), or Admin → Settings →
  *   Navbar style (overrides, see src/lib/navbar.ts). Avoid hard-coding colours in this file.
  *
+ * Mega menus whose top-level item has a real URL (not "#") start with a "View all …" link to that page,
+ * so the parent page stays reachable once its menu item becomes a button.
+ *
  * Accessibility: disclosure pattern (button + aria-expanded + aria-controls). Enter/Space toggles,
  * ArrowDown opens and moves to the first link, Escape closes and returns focus to the trigger,
  * tabbing out of a menu closes it. Hover opens menus only for a mouse pointer.
@@ -38,6 +41,8 @@ type Props = {
 const isExternal = (href: string) => /^https?:\/\//.test(href);
 /** A column heading with no real destination ("#" or empty) is shown as text, not a link. */
 const isPlaceholder = (href: string) => href === "" || href === "#";
+/** A mega menu's parent with its own page gets a "View all …" link at the top of the panel. */
+const hasOverview = (item: ResolvedNavItem) => isMegaMenu(item) && !isPlaceholder(item.href);
 /** True when any of the item's children has children of its own. */
 export const isMegaMenu = (item: ResolvedNavItem) => item.children.some((c) => c.children.length > 0);
 
@@ -279,24 +284,27 @@ export function Header({ items, logoUrl, logoAlt, logoOnBadge, siteName, positio
         {/* Mobile navigation (below lg): accordions; mega menus become nested accordions per column. */}
         <div
           id="mobile-nav"
-          className={`nav-mobile fixed inset-x-0 bottom-0 overflow-y-auto bg-bg transition lg:hidden ${
+          className={`nav-mobile fixed inset-x-0 bottom-0 overflow-y-auto transition lg:hidden ${
             open ? "visible opacity-100" : "invisible opacity-0"
           }`}
         >
           <nav aria-label="Mobile" className="container-site py-6">
             <ul className="space-y-1">
               {items.map((item) => (
-                <li key={item.id} className="border-b border-line py-2">
+                <li key={item.id} className="nav-mobile-item py-2">
                   {item.children.length ? (
                     <details className="group">
-                      <summary className="flex cursor-pointer list-none items-center justify-between py-2 text-xl font-medium">
+                      <summary
+                        className="nav-mobile-top flex cursor-pointer list-none items-center justify-between py-2 text-xl font-medium"
+                        data-active={activeDeep(item) ? "true" : undefined}
+                      >
                         {item.label}
                         <ChevronDown size={20} className="transition group-open:rotate-180" aria-hidden />
                       </summary>
-                      <MobileChildren item={item} close={() => setOpen(false)} />
+                      <MobileChildren item={item} close={() => setOpen(false)} active={active} activeDeep={activeDeep} />
                     </details>
                   ) : (
-                    <NavLink item={item} className="block py-2 text-xl font-medium" onClick={() => setOpen(false)} />
+                    <NavLink item={item} className="nav-mobile-top block py-2 text-xl font-medium" active={active(item.href)} onClick={() => setOpen(false)} />
                   )}
                 </li>
               ))}
@@ -319,6 +327,11 @@ function MegaPanel({ item, open, active }: { item: ResolvedNavItem; open: boolea
     <div id={`nav-panel-${item.id}`} data-open={open} className="nav-panel-wrap absolute inset-x-0 top-full">
       <div className="container-site pt-2">
         <div className="nav-panel mega-panel">
+          {hasOverview(item) && (
+            <NavLink item={{ ...item, label: `View all ${item.label}` }} className="mega-overview" active={active(item.href)}>
+              <ArrowRight size={12} aria-hidden />
+            </NavLink>
+          )}
           <div className="mega-grid" style={{ "--mega-cols": count } as React.CSSProperties}>
             {loose.length > 0 && (
               <ul aria-label={item.label}>
@@ -360,26 +373,44 @@ function MegaPanel({ item, open, active }: { item: ResolvedNavItem; open: boolea
 }
 
 /** Mobile: simple dropdown children as before; mega menu columns as nested accordions. */
-function MobileChildren({ item, close }: { item: ResolvedNavItem; close: () => void }) {
+function MobileChildren({
+  item,
+  close,
+  active,
+  activeDeep,
+}: {
+  item: ResolvedNavItem;
+  close: () => void;
+  active: (href: string) => boolean;
+  activeDeep: (item: ResolvedNavItem) => boolean;
+}) {
   return (
     <ul className="pb-2 pl-3">
+      {hasOverview(item) && (
+        <li>
+          <NavLink item={{ ...item, label: `View all ${item.label}` }} className="nav-mobile-sub block py-2 font-medium" active={active(item.href)} onClick={close} />
+        </li>
+      )}
       {item.children.map((c) =>
         c.children.length ? (
           <li key={c.id}>
             <details className="group/col">
-              <summary className="flex cursor-pointer list-none items-center justify-between py-2 font-medium text-ink">
+              <summary
+                className="nav-mobile-top flex cursor-pointer list-none items-center justify-between py-2 font-medium"
+                data-active={activeDeep(c) ? "true" : undefined}
+              >
                 {c.label}
                 <ChevronDown size={16} className="transition group-open/col:rotate-180" aria-hidden />
               </summary>
-              <ul className="border-l-2 border-gold pb-1 pl-3">
+              <ul className="nav-mobile-col pb-1 pl-3">
                 {!isPlaceholder(c.href) && (
                   <li>
-                    <NavLink item={c} className="block py-2 font-medium text-muted" onClick={close} />
+                    <NavLink item={c} className="nav-mobile-sub block py-2 font-medium" active={active(c.href)} onClick={close} />
                   </li>
                 )}
                 {c.children.map((l) => (
                   <li key={l.id}>
-                    <NavLink item={l} className="block py-2 text-muted" onClick={close} />
+                    <NavLink item={l} className="nav-mobile-sub block py-2" active={active(l.href)} onClick={close} />
                   </li>
                 ))}
               </ul>
@@ -387,7 +418,7 @@ function MobileChildren({ item, close }: { item: ResolvedNavItem; close: () => v
           </li>
         ) : (
           <li key={c.id}>
-            <NavLink item={c} className="block py-2 text-muted" onClick={close} />
+            <NavLink item={c} className="nav-mobile-sub block py-2" active={active(c.href)} onClick={close} />
           </li>
         ),
       )}

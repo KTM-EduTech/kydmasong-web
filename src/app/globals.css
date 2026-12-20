@@ -59,6 +59,7 @@
   --nav-text-active: var(--ink);
   --nav-hover-bg: var(--bg-alt);
   --nav-accent: var(--gold);   /* active underline, mega menu column rule */
+  --nav-tool: var(--nav-text-active); /* theme toggle, menu/close icons, site name */
   /* Dropdown & mega menu panels (own text colours, so a dark bar can still have a light panel) */
   --mega-bg: var(--surface);
   --mega-heading: var(--ink);
@@ -769,12 +770,46 @@ a.mega-heading:focus-visible { color: var(--mega-text-hover); }
 .mega-heading-arrow { margin-left: 0.35rem; opacity: 0.6; }
 
 /* Site name (when no logo), theme toggle and menu button follow the bar colours. */
-.nav-brand { color: var(--nav-text-active); }
+.nav-brand { color: var(--nav-tool); }
 .nav-tool { border-color: var(--nav-border) !important; }
-.nav-tool:not(:hover) { color: var(--nav-text-active) !important; }
+.nav-tool:not(:hover) { color: var(--nav-tool) !important; }
 
-/* Mobile panel opens below the bar, whatever its height */
-.nav-mobile { top: var(--nav-height); }
+/* Mega menu: "View all …" link to the parent page, above the columns */
+.mega-overview {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.4rem;
+  margin: 0 0 1rem;
+  padding: 0.35rem 1rem;
+  border-radius: 9999px;
+  font-size: 0.85rem;
+  font-weight: 600;
+  color: var(--mega-text);
+  transition: color 0.2s ease, background-color 0.2s ease;
+}
+.mega-overview:hover,
+.mega-overview:focus-visible,
+.mega-overview[data-active="true"] { color: var(--mega-text-hover); background: var(--mega-hover-bg); }
+
+/* Mobile panel opens below the bar, whatever its height. It uses the BAR colours (not the panel
+   colours), so a custom bar in Admin → Settings → Navbar style carries over to the mobile menu. */
+.nav-mobile {
+  top: var(--nav-height);
+  background: var(--nav-bg);
+  color: var(--nav-text-active);
+}
+.nav-mobile-item { border-bottom: 1px solid var(--nav-border); }
+.nav-mobile-top { color: var(--nav-text-active); }
+.nav-mobile-sub { color: var(--nav-text); }
+.nav-mobile-col { border-left: 2px solid var(--nav-accent); }
+.nav-mobile-top:hover,
+.nav-mobile-sub:hover { color: var(--nav-text-hover); }
+/* Current page: same colour and accent as the desktop menu */
+.nav-mobile [data-active="true"] { color: var(--nav-text-active); font-weight: 600; }
+.nav-mobile a[data-active="true"] {
+  box-shadow: inset 3px 0 0 var(--nav-accent);
+  padding-left: 0.75rem;
+}
 .site-header[data-position="static"] .nav-mobile { position: fixed; }
 
 @media (prefers-reduced-motion: reduce) {
