@@ -9,7 +9,7 @@ function subscribe(cb: () => void) {
 }
 const getTheme = () => document.documentElement.getAttribute("data-theme") ?? "light";
 
-export function ThemeToggle() {
+export function ThemeToggle({ className = "" }: { className?: string }) {
   const theme = useSyncExternalStore(subscribe, getTheme, () => "light");
   const next = theme === "dark" ? "light" : "dark";
   return (
@@ -21,7 +21,7 @@ export function ThemeToggle() {
           localStorage.setItem("ktm-theme", next);
         } catch {}
       }}
-      className="grid h-10 w-10 place-items-center rounded-full border border-line text-ink transition hover:bg-gold hover:text-navy hover:border-gold"
+      className={`grid h-10 w-10 place-items-center rounded-full border border-line text-ink transition hover:bg-gold hover:text-navy hover:border-gold ${className}`}
       aria-label={`Switch to ${next} mode`}
       title={`Switch to ${next} mode`}
     >

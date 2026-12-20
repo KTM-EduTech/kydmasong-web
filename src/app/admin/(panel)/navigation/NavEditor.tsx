@@ -7,6 +7,13 @@ import type { NavItem } from "@/lib/types";
 import { SortableList } from "@/components/admin/Sortable";
 import { Button, PageHeading, Select, StatusBadge, TextInput, Toggle, useConfirm, useToast, useUnsavedWarning } from "@/components/admin/ui";
 
+/**
+ * Nesting depth per menu (0 = flat). The header allows 3 levels:
+ *   0 top-level link / menu trigger → 1 dropdown link or mega menu column → 2 link inside a column.
+ * Keep in sync with MAX_DEPTH in src/app/admin/actions/site.ts.
+ */
+const MAX_DEPTH: Record<string, number> = { header: 2 };
+
 const MENUS = [
   { key: "header", label: "Main menu (header)", nested: true },
   { key: "footer_resources", label: "Footer: Resources" },
@@ -18,16 +25,42 @@ const MENUS = [
 type Item = Pick<NavItem, "id" | "parent_id" | "label" | "page_id" | "url" | "open_in_new_tab" | "is_button" | "enabled">;
 type PageOpt = { id: string; title: string; slug: string; status: string };
 
-/** Flat list where children follow their parent; depth comes from parent_id. */
+/** Flat list where every item is followed by its children (depth-first); depth comes from parent_id. */
 function ordered(items: NavItem[], menu: string): Item[] {
   const mine = items.filter((i) => i.menu === menu);
-  const top = mine.filter((i) => !i.parent_id).sort((a, b) => a.position - b.position);
   const out: Item[] = [];
-  top.forEach((t) => {
-    out.push(t);
-    mine.filter((c) => c.parent_id === t.id).sort((a, b) => a.position - b.position).forEach((c) => out.push(c));
-  });
+  const walk = (parent: string | null) =>
+    mine
+      .filter((i) => i.parent_id === parent)
+      .sort((a, b) => a.position - b.position)
+      .forEach((i) => {
+        out.push(i);
+        walk(i.id);
+      });
+  walk(null);
   return out;
+}
+
+/** Depth of each item in a flat list (0 = top level). */
+function depthsOf(xs: Item[]): Map<string, number> {
+  const d = new Map<string, number>();
+  for (const i of xs) d.set(i.id, i.parent_id && d.has(i.parent_id) ? d.get(i.parent_id)! + 1 : 0);
+  return d;
+}
+
+/**
+ * Rebuild parent_id from wanted depths: each item can be at most one level deeper than the item above it
+ * (and never deeper than maxDepth); its parent is the nearest item above it one level up.
+ */
+function withDepths(xs: Item[], want: (i: Item) => number, maxDepth: number): Item[] {
+  const stack: string[] = [];
+  let prev = -1;
+  return xs.map((i) => {
+    const depth = Math.max(0, Math.min(want(i), prev + 1, maxDepth));
+    stack[depth] = i.id;
+    prev = depth;
+    return { ...i, parent_id: depth ? stack[depth - 1] : null };
+  });
 }
 
 export function NavEditor({ items, pages }: { items: NavItem[]; pages: PageOpt[] }) {
@@ -40,23 +73,29 @@ export function NavEditor({ items, pages }: { items: NavItem[]; pages: PageOpt[]
   const confirm = useConfirm();
   useUnsavedWarning(dirty);
   const list = lists[menu];
-  const nested = menu === "header";
+  const maxDepth = MAX_DEPTH[menu] ?? 0;
+  const nested = maxDepth > 0;
+  const depth = depthsOf(list);
+  // A top-level item whose children have children is shown on the site as a mega menu.
+  const isMega = (id: string) => list.some((c) => c.parent_id === id && list.some((g) => g.parent_id === c.id));
   const setList = (next: Item[]) => {
     setLists((l) => ({ ...l, [menu]: next }));
     setDirty(true);
   };
   const upd = (id: string, patch: Partial<Item>) => setList(list.map((i) => (i.id === id ? { ...i, ...patch } : i)));
 
-  // Parent of an item = nearest preceding top-level item (used after drag and indent).
-  const normalise = (xs: Item[]) => {
-    let lastTop: string | null = null;
-    return xs.map((i, idx) => {
-      if (!i.parent_id || idx === 0) {
-        lastTop = i.id;
-        return { ...i, parent_id: null };
-      }
-      return { ...i, parent_id: lastTop };
-    });
+  // After a drag, items keep their depth where possible (clamped to fit their new place).
+  const normalise = (xs: Item[]) => withDepths(xs, (i) => depth.get(i.id) ?? 0, maxDepth);
+  // An item and everything nested under it, in list order.
+  const descendants = (id: string): Set<string> => {
+    const out = new Set<string>([id]);
+    for (const i of list) if (i.parent_id && out.has(i.parent_id)) out.add(i.id);
+    return out;
+  };
+  // Indent/outdent moves the item together with its children.
+  const shift = (id: string, by: 1 | -1) => {
+    const moving = descendants(id);
+    setList(withDepths(list, (i) => (depth.get(i.id) ?? 0) + (moving.has(i.id) ? by : 0), maxDepth));
   };
 
   const save = async () => {
@@ -75,7 +114,7 @@ export function NavEditor({ items, pages }: { items: NavItem[]; pages: PageOpt[]
     <>
       <PageHeading
         title="Navigation"
-        description="Edit the header and footer menus. Drag to reorder; indent an item to put it in a dropdown."
+        description="Edit the header and footer menus. Drag to reorder; indent an item to put it in a dropdown. In the main menu, indent a dropdown item once more to turn its parent into a mega menu column."
         actions={
           <Button onClick={save} disabled={saving || !dirty}>
             <Save size={16} /> {saving ? "Saving…" : "Save menu"}
@@ -110,12 +149,17 @@ export function NavEditor({ items, pages }: { items: NavItem[]; pages: PageOpt[]
             onReorder={(next) => setList(nested ? normalise(next) : next)}
             render={(i, handle, idx) => {
               const page = pageLabel(i.page_id);
+              const d = depth.get(i.id) ?? 0;
+              const prevDepth = idx > 0 ? (depth.get(list[idx - 1].id) ?? 0) : -1;
+              const canIndent = nested && idx > 0 && d < maxDepth && d <= prevDepth;
+              const isColumn = d === 1 && list.some((g) => g.parent_id === i.id);
               return (
                 <div
                   className={clsx(
                     "flex items-center gap-2 rounded-xl border bg-surface px-2 py-2",
                     selected === i.id ? "border-navy ring-2 ring-gold/60" : "border-line",
-                    i.parent_id && "ml-10",
+                    d === 1 && "ml-10",
+                    d === 2 && "ml-20",
                     !i.enabled && "opacity-60",
                   )}
                 >
@@ -126,23 +170,36 @@ export function NavEditor({ items, pages }: { items: NavItem[]; pages: PageOpt[]
                       {page ? `Page: ${page.title}${page.status !== "published" ? " (draft, hidden)" : ""}` : i.url}
                     </span>
                   </button>
+                  {d === 0 && isMega(i.id) && <span className="rounded-full bg-gold px-2 py-0.5 text-xs font-semibold text-navy">Mega menu</span>}
+                  {isColumn && <span className="rounded-full border border-line px-2 py-0.5 text-xs font-semibold text-muted">Column</span>}
                   {i.is_button && <StatusBadge status="draft" />}
                   {!i.enabled && <StatusBadge status="hidden" />}
-                  {nested && idx > 0 && (
+                  {nested && d > 0 && (
                     <button
                       className="rounded-lg p-2 hover:bg-bg-alt"
-                      onClick={() => setList(normalise(list.map((x) => (x.id === i.id ? { ...x, parent_id: x.parent_id ? null : "x" } : x))))}
-                      aria-label={i.parent_id ? "Move out of dropdown" : "Move into dropdown above"}
-                      title={i.parent_id ? "Outdent" : "Indent into dropdown"}
+                      onClick={() => shift(i.id, -1)}
+                      aria-label={`Move ${i.label || "item"} one level out`}
+                      title="Outdent (one level out)"
                     >
-                      {i.parent_id ? <ArrowLeftToLine size={16} /> : <ArrowRightToLine size={16} />}
+                      <ArrowLeftToLine size={16} />
+                    </button>
+                  )}
+                  {canIndent && (
+                    <button
+                      className="rounded-lg p-2 hover:bg-bg-alt"
+                      onClick={() => shift(i.id, 1)}
+                      aria-label={d === 0 ? `Move ${i.label || "item"} into the dropdown above` : `Move ${i.label || "item"} into the mega menu column above`}
+                      title={d === 0 ? "Indent into dropdown" : "Indent into mega menu column"}
+                    >
+                      <ArrowRightToLine size={16} />
                     </button>
                   )}
                   <button
                     className="rounded-lg p-2 text-red-700 hover:bg-red-50"
                     aria-label={`Remove ${i.label}`}
                     onClick={() => {
-                      setList(normalise(list.filter((x) => x.id !== i.id && x.parent_id !== i.id)));
+                      const gone = descendants(i.id);
+                      setList(withDepths(list.filter((x) => !gone.has(x.id)), (x) => depth.get(x.id) ?? 0, maxDepth));
                       if (selected === i.id) setSelected(null);
                     }}
                   >
@@ -193,6 +250,12 @@ export function NavEditor({ items, pages }: { items: NavItem[]; pages: PageOpt[]
               <Toggle label="Open in a new tab" checked={sel.open_in_new_tab} onChange={(v) => upd(sel.id, { open_in_new_tab: v })} />
               {menu === "header" && !sel.parent_id && (
                 <Toggle label="Show as gold button" checked={sel.is_button} onChange={(v) => upd(sel.id, { is_button: v })} />
+              )}
+              {menu === "header" && (depth.get(sel.id) ?? 0) === 1 && list.some((g) => g.parent_id === sel.id) && (
+                <p className="rounded-xl bg-bg-alt p-3 text-xs text-muted">
+                  This item is a <strong>mega menu column heading</strong>. To show it as plain text instead of a link, choose
+                  “A URL” and enter <code>#</code>.
+                </p>
               )}
             </div>
           ) : (

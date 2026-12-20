@@ -30,6 +30,49 @@
   color-scheme: dark;
 }
 
+/* ==========================================================================
+   NAVBAR & MEGA MENU TOKENS: the one place to restyle the site header.
+   --------------------------------------------------------------------------
+   Edit the defaults here (code), or override most of them without code in
+   Admin → Settings → Navbar style (saved in site_settings, see src/lib/navbar.ts).
+   Most colours point at the theme tokens above, so they follow light/dark
+   mode automatically; the [data-theme="dark"] block below only lists the
+   values that need a different dark-mode default.
+   Used by: src/components/site/Header.tsx (classes .site-header, .nav-*, .mega-*).
+   ========================================================================== */
+:root {
+  /* Size & spacing */
+  --nav-height: 5rem;          /* bar height (80px) */
+  --nav-link-px: 1rem;         /* left/right padding of each top-level link */
+  --nav-gap: 0.25rem;          /* space between top-level links */
+  /* Typography (Poppins is inherited from the body) */
+  --nav-font-size: 15px;
+  --nav-font-weight: 500;
+  /* Bar background: colour + opacity + blur = glassmorphism */
+  --nav-bg: var(--bg);
+  --nav-bg-opacity: 85%;
+  --nav-blur: 24px;
+  --nav-border: var(--line);
+  /* Links */
+  --nav-text: var(--muted);
+  --nav-text-hover: var(--ink);
+  --nav-text-active: var(--ink);
+  --nav-hover-bg: var(--bg-alt);
+  --nav-accent: var(--gold);   /* active underline, mega menu column rule */
+  /* Dropdown & mega menu panels (own text colours, so a dark bar can still have a light panel) */
+  --mega-bg: var(--surface);
+  --mega-heading: var(--ink);
+  --mega-text: var(--muted);
+  --mega-text-hover: var(--ink);
+  --mega-hover-bg: color-mix(in srgb, var(--mega-text-hover) 8%, transparent);
+  --mega-radius: 1.25rem;
+  --mega-shadow: 0 24px 48px -16px rgb(35 36 80 / 0.22);
+  --mega-max-columns: 4;       /* columns per row before wrapping */
+}
+[data-theme="dark"] {
+  --mega-shadow: 0 24px 48px -16px rgb(0 0 0 / 0.55);
+}
+
 @theme inline {
   --color-navy: var(--navy);
   --color-gold: var(--gold);
@@ -594,3 +637,150 @@ html:has(dialog[open]:modal) { overflow: hidden; }
 .kyd-code-line { display: block; }
 .kyd-code pre[data-lines] .kyd-code-line::before { counter-increment: kyd-line; content: counter(kyd-line); display: inline-block; width: 2.5em; margin-right: 1em; text-align: right; color: rgb(255 255 255 / 0.55); user-select: none; }
 .kyd-code-compact pre { font-size: 0.85rem; }
+
+/* ==========================================================================
+   Site header, dropdowns and mega menu (src/components/site/Header.tsx).
+   Colours, sizes and blur come from the --nav-* / --mega-* tokens at the top
+   of this file; change those rather than these rules.
+   ========================================================================== */
+.site-header {
+  top: 0;
+  z-index: 50;
+  border-bottom: 1px solid transparent;
+  transition: border-color 0.3s ease;
+}
+.site-header[data-position="sticky"] { position: sticky; }
+.site-header[data-position="fixed"] { position: fixed; left: 0; right: 0; }
+.site-header[data-position="static"] { position: relative; }
+/* Fixed bars sit on top of the page, so reserve their height. */
+.nav-spacer { display: none; height: calc(var(--nav-height) + 1px); } /* + bottom border */
+.site-header[data-position="fixed"] + .nav-spacer { display: block; }
+
+/* Glass background: always on, or only after scrolling when "transparent at top" is on.
+   It is drawn on a ::before layer, not on the header itself: a backdrop-filter on the header would
+   become the containing block of the fixed mobile panel and squash it to the bar's height. */
+.site-header { isolation: isolate; }
+.site-header::before {
+  content: "";
+  position: absolute;
+  inset: 0;
+  z-index: -1;
+  opacity: 0;
+  background: color-mix(in srgb, var(--nav-bg) var(--nav-bg-opacity), transparent);
+  -webkit-backdrop-filter: blur(var(--nav-blur));
+  backdrop-filter: blur(var(--nav-blur));
+  transition: opacity 0.3s ease;
+  pointer-events: none;
+}
+.site-header[data-solid="true"]::before,
+.site-header[data-open="true"]::before { opacity: 1; }
+.site-header[data-solid="true"],
+.site-header[data-open="true"] { border-bottom-color: var(--nav-border); }
+.nav-bar { height: var(--nav-height); }
+.nav-list { gap: var(--nav-gap); }
+
+.nav-link {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.25rem;
+  border-radius: 9999px;
+  padding: 0.5rem var(--nav-link-px);
+  font-size: var(--nav-font-size);
+  font-weight: var(--nav-font-weight);
+  color: var(--nav-text);
+  position: relative;
+  transition: color 0.2s ease, background-color 0.2s ease;
+}
+.nav-link:hover,
+.nav-link:focus-visible,
+.nav-link[aria-expanded="true"] {
+  color: var(--nav-text-hover);
+  background: var(--nav-hover-bg);
+}
+.nav-link[data-active="true"] { color: var(--nav-text-active); }
+/* Small accent bar under the current section */
+.nav-link[data-active="true"]::after {
+  content: "";
+  position: absolute;
+  left: 50%;
+  bottom: 0.2rem;
+  width: 1.1rem;
+  height: 3px;
+  border-radius: 3px;
+  background: var(--nav-accent);
+  transform: translateX(-50%);
+}
+
+/* Shared panel look (simple dropdown and mega menu) */
+.nav-panel {
+  border: 1px solid var(--nav-border);
+  border-radius: var(--mega-radius);
+  background: var(--mega-bg);
+  box-shadow: var(--mega-shadow);
+}
+/* Opening: visible at once (so links can take keyboard focus immediately), then fade in.
+   Closing: fade out, then hide. */
+.nav-panel-wrap[data-open="false"] {
+  visibility: hidden; opacity: 0; transform: translateY(-4px); pointer-events: none;
+  transition: opacity 0.18s ease, transform 0.18s ease, visibility 0s linear 0.18s;
+}
+.nav-panel-wrap[data-open="true"] {
+  visibility: visible; opacity: 1; transform: none;
+  transition: opacity 0.18s ease, transform 0.18s ease, visibility 0s;
+}
+
+.nav-panel-link {
+  display: flex;
+  align-items: center;
+  border-radius: 0.75rem;
+  padding: 0.6rem 1rem;
+  font-size: var(--nav-font-size);
+  color: var(--mega-text);
+  transition: color 0.2s ease, background-color 0.2s ease;
+}
+.nav-panel-link:hover,
+.nav-panel-link:focus-visible { color: var(--mega-text-hover); background: var(--mega-hover-bg); }
+.nav-panel-link[data-active="true"] { color: var(--mega-text-hover); font-weight: 600; }
+
+/* Mega menu: full container width, columns wrap after --mega-max-columns */
+.mega-panel {
+  max-height: calc(100vh - var(--nav-height) - 2rem);
+  overflow-y: auto;
+  padding: 1.5rem;
+}
+.mega-grid {
+  display: grid;
+  gap: 1.5rem 2rem;
+  grid-template-columns: repeat(min(var(--mega-cols, 3), var(--mega-max-columns)), minmax(0, 1fr));
+}
+.mega-heading {
+  display: block;
+  margin: 0 0 0.5rem;
+  padding: 0 1rem 0.5rem;
+  border-bottom: 2px solid var(--nav-accent);
+  font-size: 0.78rem;
+  font-weight: 600;
+  letter-spacing: 0.12em;
+  text-transform: uppercase;
+  color: var(--mega-heading);
+}
+a.mega-heading:hover,
+a.mega-heading:focus-visible { color: var(--mega-text-hover); }
+.mega-heading-arrow { margin-left: 0.35rem; opacity: 0.6; }
+
+/* Site name (when no logo), theme toggle and menu button follow the bar colours. */
+.nav-brand { color: var(--nav-text-active); }
+.nav-tool { border-color: var(--nav-border) !important; }
+.nav-tool:not(:hover) { color: var(--nav-text-active) !important; }
+
+/* Mobile panel opens below the bar, whatever its height */
+.nav-mobile { top: var(--nav-height); }
+.site-header[data-position="static"] .nav-mobile { position: fixed; }
+
+@media (prefers-reduced-motion: reduce) {
+  .site-header,
+  .site-header::before,
+  .nav-panel-wrap,
+  .nav-link,
+  .nav-panel-link { transition: none; }
+}

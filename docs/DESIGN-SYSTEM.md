@@ -38,6 +38,15 @@ light (default) and dark themes (`[data-theme="dark"]`).
   button or link, give the control an `aria-label` (or pass `label` to the icon).
 - The Font Awesome base CSS is imported once in `src/app/layout.tsx` and `config.autoAddCss` is off.
 
+## Navbar and mega menu
+
+- All header styling comes from the `--nav-*` and `--mega-*` tokens in the "Navbar & mega menu tokens"
+  block of `src/app/globals.css`. Change defaults there; do not hard-code colours in `Header.tsx`.
+- *Admin → Settings → Navbar style* can override those tokens per light/dark mode without code
+  (validated in `src/lib/navbar.ts`, stored in `site_settings.data.navbar`). Defaults stay on brand.
+- Mega menus are built from three-level header items in *Admin → Navigation*. Full guide:
+  `docs/NAVBAR-AND-MEGA-MENU.md`.
+
 ## Logo
 
 - The logo is **`ktm-logo gs.png`** (ImageKit, `KTM EduTech Images/`), set in *Admin → Settings → Logo*.

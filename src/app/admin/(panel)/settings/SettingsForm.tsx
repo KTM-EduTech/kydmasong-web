@@ -6,6 +6,7 @@ import { DEFAULT_EMBED_DOMAINS, MAX_EMBED_DOMAINS, normaliseDomain, FRAME_ALLOWE
 import { saveSettings } from "@/app/admin/actions/site";
 import type { SiteSettings } from "@/lib/settings";
 import { MediaPickerModal } from "@/components/admin/MediaPicker";
+import { NavbarStyleCard } from "./NavbarStyleCard";
 import { Button, Card, Field, PageHeading, Select, StringList, TextArea, TextInput, Toggle, inputCls, useToast, useUnsavedWarning } from "@/components/admin/ui";
 
 function ImageUrlField({ label, value, onChange, help, dark }: { label: string; value: string; onChange: (v: string) => void; help?: string; dark?: boolean }) {
@@ -41,6 +42,9 @@ export function SettingsForm({ initial }: { initial: SiteSettings }) {
   const num = (v: string) => (v.trim() === "" ? null : Number(v));
 
   const save = async () => {
+    // Navbar colours fall back to the default if invalid, so stop here instead of silently dropping a typo.
+    const badColour = (["light", "dark"] as const).some((m) => Object.values(s.navbar[m]).some((c) => c !== "" && !/^#[0-9a-fA-F]{6}$/.test(c)));
+    if (badColour) return toast("error", "Navbar style: colours must look like #RRGGBB (or be empty for the default).");
     setSaving(true);
     const r = await saveSettings(s);
     setSaving(false);
@@ -142,6 +146,7 @@ export function SettingsForm({ initial }: { initial: SiteSettings }) {
           </Field>
           <p className="text-xs text-muted">Header and footer links are edited under Navigation.</p>
         </Card>
+        <NavbarStyleCard value={s.navbar} onChange={(v) => set("navbar", v)} />
         <Card title="Search engines (defaults)">
           <TextInput label="Default title (homepage)" value={s.seo_default_title} onChange={(v) => set("seo_default_title", v)} max={70} />
           <TextInput label="Title template" value={s.seo_title_template} onChange={(v) => set("seo_title_template", v)} help="%s is replaced by the page title, e.g. “%s | KTM EduTech”." />
