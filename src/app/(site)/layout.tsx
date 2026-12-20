@@ -6,11 +6,15 @@ import { getNav, getSettings, isPreview } from "@/lib/data";
 import Link from "next/link";
 import { StructuredData } from "@/components/site/StructuredData";
 import { siteStructuredData } from "@/lib/seo/structured-data";
+import { navbarCss } from "@/lib/navbar";
 
 export default async function SiteLayout({ children }: { children: React.ReactNode }) {
   const [settings, menus, preview] = await Promise.all([getSettings(), getNav(), isPreview()]);
+  // Navbar style overrides from Admin → Settings → Navbar style (validated values only; see src/lib/navbar.ts).
+  const navCss = navbarCss(settings.navbar);
   return (
     <>
+      {navCss && <style>{navCss}</style>}
       {preview && (
         <div className="sticky top-0 z-[60] flex items-center justify-center gap-4 bg-gold px-4 py-2 text-sm font-medium text-navy">
           Preview mode: you are seeing drafts.
@@ -25,6 +29,8 @@ export default async function SiteLayout({ children }: { children: React.ReactNo
         logoAlt={settings.logo_alt}
         logoOnBadge={settings.logo_on_navy_badge}
         siteName={settings.site_name}
+        position={settings.navbar.position}
+        transparentAtTop={settings.navbar.transparent_at_top}
       />
       <main id="main" tabIndex={-1} className="outline-none">
         {children}

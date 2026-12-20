@@ -21,6 +21,8 @@ export async function saveSettings(input: unknown): Promise<ActionResult> {
 
 /* ----------------------------------------------------------- Navigation */
 const MENUS = ["header", "footer_resources", "footer_quick_links", "footer_tools", "footer_legal"] as const;
+/** Deepest nesting level per menu (0 = flat). Header: link → mega menu column → column link. Keep in sync with NavEditor. */
+const MAX_DEPTH: Record<string, number> = { header: 2 };
 const navItem = z.object({
   id: z.string(),
   parent_id: z.string().nullable(),
@@ -52,6 +54,18 @@ export async function saveMenu(menu: string, items: z.input<typeof navItem>[]): 
   const idMap = new Map<string, string>();
   for (const i of parsed.data) idMap.set(i.id, isUuid(i.id) ? i.id : crypto.randomUUID());
 
+  // Nesting: each parent must come earlier in the list, and depth is limited per menu
+  // (header: 3 levels = link → column → column link; footers: flat). Checked before anything is deleted.
+  const maxDepth = MAX_DEPTH[menu] ?? 0;
+  const depthOf = new Map<string, number>();
+  for (const i of parsed.data) {
+    if (i.parent_id && !depthOf.has(i.parent_id)) return { ok: false, error: `"${i.label}" is nested under an item that is missing or below it` };
+    const d = i.parent_id ? depthOf.get(i.parent_id)! + 1 : 0;
+    if (d > maxDepth) return { ok: false, error: `"${i.label}" is nested too deeply for this menu` };
+    depthOf.set(idMap.get(i.id)!, d);
+    depthOf.set(i.id, d);
+  }
+
   const { error: delErr } = await ctx.supabase.from("nav_items").delete().eq("menu", menu);
   if (delErr) return { ok: false, error: dbError(delErr) };
   const rows = parsed.data.map((i, idx) => ({
@@ -66,15 +80,11 @@ export async function saveMenu(menu: string, items: z.input<typeof navItem>[]): 
     enabled: i.enabled,
     position: idx,
   }));
-  // Parents first so the foreign key is satisfied.
-  const parents = rows.filter((r) => !r.parent_id);
-  const children = rows.filter((r) => r.parent_id);
-  if (parents.length) {
-    const { error } = await ctx.supabase.from("nav_items").insert(parents);
-    if (error) return { ok: false, error: dbError(error) };
-  }
-  if (children.length) {
-    const { error } = await ctx.supabase.from("nav_items").insert(children);
+  // Insert level by level (top-level first) so every parent exists before its children.
+  for (let level = 0; level <= maxDepth; level++) {
+    const batch = rows.filter((r) => depthOf.get(r.id) === level);
+    if (!batch.length) continue;
+    const { error } = await ctx.supabase.from("nav_items").insert(batch);
     if (error) return { ok: false, error: dbError(error) };
   }
   await logActivity(ctx, "updated", "navigation", menu, `Menu: ${menu}`);
