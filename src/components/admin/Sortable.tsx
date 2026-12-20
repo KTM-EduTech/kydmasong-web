@@ -12,6 +12,7 @@ import {
 } from "@dnd-kit/core";
 import { SortableContext, arrayMove, hasSortableData, useSortable, verticalListSortingStrategy } from "@dnd-kit/sortable";
 import { CSS } from "@dnd-kit/utilities";
+import { useState } from "react";
 import { GripVertical } from "@/components/icons";
 
 /**
@@ -31,27 +32,35 @@ const closestVertical: CollisionDetection = ({ collisionRect, droppableRects, dr
 
 /**
  * Keyboard: each Arrow Up / Arrow Down moves exactly one place, by list position rather than by
- * on-screen distance (which indented rows threw off). Other keys are ignored.
+ * on-screen distance (which indented rows threw off). The position is tracked here instead of being
+ * read back from dnd-kit's `over`, which lags behind quick repeated key presses. Other keys are ignored.
  */
-const oneStepKeyboard: KeyboardCoordinateGetter = (event, { context: { active, over, collisionRect, droppableRects, droppableContainers } }) => {
-  if (event.code !== KeyboardCode.Up && event.code !== KeyboardCode.Down) return undefined;
-  event.preventDefault();
-  if (!active || !collisionRect) return undefined;
-  const indexOf = (id: string | number | undefined) => {
-    const c = id === undefined ? undefined : droppableContainers.get(id);
-    return c && hasSortableData(c) ? c.data.current.sortable.index : -1;
+function makeOneStepKeyboard(): { coordinateGetter: KeyboardCoordinateGetter; reset: () => void } {
+  const pos: { current: { id: string | number; index: number } | null } = { current: null };
+  const reset = () => {
+    pos.current = null;
   };
-  const from = indexOf(over?.id ?? active.id);
-  const activeIndex = indexOf(active.id);
-  if (from < 0) return undefined;
-  const to = from + (event.code === KeyboardCode.Down ? 1 : -1);
-  const target = droppableContainers.getEnabled().find((c) => indexOf(c.id) === to);
-  const rect = target ? droppableRects.get(target.id) : undefined;
-  if (!rect) return undefined;
-  // Line the dragged row up with the target row (bottom edges when moving below the active row).
-  const y = to > activeIndex ? rect.top + rect.height - collisionRect.height : rect.top;
-  return { x: collisionRect.left, y };
-};
+  const coordinateGetter: KeyboardCoordinateGetter = (event, { context: { active, collisionRect, droppableRects, droppableContainers } }) => {
+    if (event.code !== KeyboardCode.Up && event.code !== KeyboardCode.Down) return undefined;
+    event.preventDefault();
+    if (!active || !collisionRect) return undefined;
+    const indexOf = (id: string | number) => {
+      const c = droppableContainers.get(id);
+      return c && hasSortableData(c) ? c.data.current.sortable.index : -1;
+    };
+    const activeIndex = indexOf(active.id);
+    if (pos.current?.id !== active.id) pos.current = { id: active.id, index: activeIndex };
+    const to = pos.current.index + (event.code === KeyboardCode.Down ? 1 : -1);
+    const target = droppableContainers.getEnabled().find((c) => indexOf(c.id) === to);
+    const rect = target ? droppableRects.get(target.id) : undefined;
+    if (!rect) return undefined;
+    pos.current = { id: active.id, index: to };
+    // Line the dragged row up with the target row (bottom edges when moving below the active row).
+    const y = to > activeIndex ? rect.top + rect.height - collisionRect.height : rect.top;
+    return { x: collisionRect.left, y };
+  };
+  return { coordinateGetter, reset };
+}
 
 /** Drag-and-drop (and keyboard: Space, arrows, Space) sortable list. */
 export function SortableList<T extends { id: string }>({
@@ -63,18 +72,27 @@ export function SortableList<T extends { id: string }>({
   onReorder: (items: T[]) => void;
   render: (item: T, handle: React.ReactNode, index: number) => React.ReactNode;
 }) {
+  // One position tracker per list, kept for the component's lifetime.
+  const [{ coordinateGetter, reset }] = useState(makeOneStepKeyboard);
   const sensors = useSensors(
     useSensor(PointerSensor, { activationConstraint: { distance: 4 } }),
-    useSensor(KeyboardSensor, { coordinateGetter: oneStepKeyboard }),
+    useSensor(KeyboardSensor, { coordinateGetter }),
   );
   const onDragEnd = (e: DragEndEvent) => {
+    reset();
     if (!e.over || e.active.id === e.over.id) return;
     const from = items.findIndex((i) => i.id === e.active.id);
     const to = items.findIndex((i) => i.id === e.over!.id);
     onReorder(arrayMove(items, from, to));
   };
   return (
-    <DndContext sensors={sensors} collisionDetection={closestVertical} onDragEnd={onDragEnd}>
+    <DndContext
+      sensors={sensors}
+      collisionDetection={closestVertical}
+      onDragStart={reset}
+      onDragCancel={reset}
+      onDragEnd={onDragEnd}
+    >
       <SortableContext items={items.map((i) => i.id)} strategy={verticalListSortingStrategy}>
         <ul className="space-y-2">
           {items.map((item, idx) => (
