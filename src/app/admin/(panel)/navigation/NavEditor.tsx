@@ -188,7 +188,7 @@ export function NavEditor({ items, pages }: { items: NavItem[]; pages: PageOpt[]
                   </button>
                   {d === 0 && isMega(i.id) && <span className="rounded-full bg-gold px-2 py-0.5 text-xs font-semibold text-navy">Mega menu</span>}
                   {isColumn && <span className="rounded-full border border-line px-2 py-0.5 text-xs font-semibold text-muted">Column</span>}
-                  {i.is_button && <StatusBadge status="draft" />}
+                  {i.is_button && <span className="rounded-full bg-gold px-2 py-0.5 text-xs font-semibold text-navy">Gold button</span>}
                   {!i.enabled && <StatusBadge status="hidden" />}
                   {nested && d > 0 && (
                     <button
