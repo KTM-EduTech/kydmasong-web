@@ -754,6 +754,15 @@ html:has(dialog[open]:modal) { overflow: hidden; }
   gap: 1.5rem 2rem;
   grid-template-columns: repeat(min(var(--mega-cols, 3), var(--mega-max-columns)), minmax(0, 1fr));
 }
+/* Mega menu with only 1–2 columns: sized to its content and hung from its trigger (Header.tsx),
+   instead of stretching across the header with empty space. */
+.mega-panel[data-compact="true"] {
+  width: max-content;
+  max-width: min(44rem, calc(100vw - 2rem));
+}
+.mega-panel[data-compact="true"] .mega-grid {
+  grid-template-columns: repeat(var(--mega-cols, 1), minmax(12rem, max-content));
+}
 .mega-heading {
   display: block;
   margin: 0 0 0.5rem;

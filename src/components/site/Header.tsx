@@ -16,9 +16,15 @@
  * Mega menus whose top-level item has a real URL (not "#") start with a "View all …" link to that page,
  * so the parent page stays reachable once its menu item becomes a button.
  *
+ * Mega menus with only 1–2 columns are "compact": sized to their content and hung from their trigger
+ * like a simple dropdown, instead of spanning the header with empty space.
+ *
  * Accessibility: disclosure pattern (button + aria-expanded + aria-controls). Enter/Space toggles,
- * ArrowDown opens and moves to the first link, Escape closes and returns focus to the trigger,
- * tabbing out of a menu closes it. Hover opens menus only for a mouse pointer.
+ * ArrowDown / ArrowUp on the trigger opens and moves to the first / last link; inside an open panel
+ * ArrowDown / ArrowUp move through every link (wrapping at the ends) and Home / End jump to the first /
+ * last. Escape closes and returns focus to the trigger; tabbing out of a menu closes it.
+ * Mouse: hover opens a menu and leaving closes it; clicking the trigger of a hover-opened menu keeps it
+ * open ("pins" it) until a second click, Escape or a click outside.
  */
 import Link from "next/link";
 import { usePathname } from "next/navigation";
@@ -45,6 +51,26 @@ const isPlaceholder = (href: string) => href === "" || href === "#";
 const hasOverview = (item: ResolvedNavItem) => isMegaMenu(item) && !isPlaceholder(item.href);
 /** True when any of the item's children has children of its own. */
 export const isMegaMenu = (item: ResolvedNavItem) => item.children.some((c) => c.children.length > 0);
+/** Columns a mega menu shows: one per level-2 item with children, plus one for any plain level-2 links. */
+const megaColumnCount = (item: ResolvedNavItem) =>
+  item.children.filter((c) => c.children.length).length + (item.children.some((c) => !c.children.length) ? 1 : 0);
+/** Mega menus with 1–2 columns are sized to their content instead of spanning the header. */
+const isCompactMega = (item: ResolvedNavItem) => megaColumnCount(item) <= 2;
+
+/** Arrow / Home / End keys move focus through the links of an open panel, wrapping at the ends. */
+function panelKeyDown(e: React.KeyboardEvent<HTMLElement>) {
+  if (!["ArrowDown", "ArrowUp", "Home", "End"].includes(e.key)) return;
+  const links = Array.from(e.currentTarget.querySelectorAll<HTMLElement>("a[href]"));
+  if (!links.length) return;
+  e.preventDefault();
+  const i = links.indexOf(document.activeElement as HTMLElement);
+  const next =
+    e.key === "Home" ? 0
+    : e.key === "End" ? links.length - 1
+    : e.key === "ArrowDown" ? (i + 1) % links.length
+    : i <= 0 ? links.length - 1 : i - 1;
+  links[next].focus();
+}
 
 function NavLink({
   item,
@@ -86,7 +112,8 @@ export function Header({ items, logoUrl, logoAlt, logoOnBadge, siteName, positio
   const burgerRef = useRef<HTMLButtonElement>(null);
   const triggers = useRef(new Map<string, HTMLButtonElement>());
   const closeTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
-  const hoverOpenedAt = useRef(0);
+  /** How the open menu was opened: "hover" closes when the pointer leaves; "click" (pinned) stays open. */
+  const openedBy = useRef<"hover" | "click">("click");
 
   useEffect(() => {
     const onScroll = () => setScrolled(window.scrollY > 12);
@@ -140,12 +167,14 @@ export function Header({ items, logoUrl, logoAlt, logoOnBadge, siteName, positio
   const hoverOpen = (id: string) => (e: React.PointerEvent) => {
     if (e.pointerType !== "mouse") return;
     cancelClose();
-    if (openMenu !== id) hoverOpenedAt.current = Date.now();
+    if (openMenu === id) return; // already open (hovered or pinned): leave it as it is
+    openedBy.current = "hover";
     setOpenMenu(id);
   };
   const hoverClose = (e: React.PointerEvent) => {
     if (e.pointerType !== "mouse") return;
     cancelClose();
+    if (openedBy.current === "click") return; // a pinned menu stays open until click outside / Escape
     closeTimer.current = setTimeout(() => setOpenMenu(null), 180);
   };
   // Tabbing out of a menu closes it.
@@ -155,8 +184,11 @@ export function Header({ items, logoUrl, logoAlt, logoOnBadge, siteName, positio
     const id = item.dataset.menu;
     setOpenMenu((m) => (m === id ? null : m));
   };
-  const focusFirstLink = useCallback((id: string) => {
-    requestAnimationFrame(() => document.getElementById(`nav-panel-${id}`)?.querySelector<HTMLElement>("a")?.focus());
+  const focusLink = useCallback((id: string, which: "first" | "last") => {
+    requestAnimationFrame(() => {
+      const links = document.getElementById(`nav-panel-${id}`)?.querySelectorAll<HTMLElement>("a[href]");
+      if (links?.length) links[which === "first" ? 0 : links.length - 1].focus();
+    });
   }, []);
 
   const active = (href: string) => (href === "/" ? pathname === "/" : pathname === href || pathname.startsWith(href + "/"));
@@ -174,15 +206,22 @@ export function Header({ items, logoUrl, logoAlt, logoOnBadge, siteName, positio
       aria-expanded={openMenu === item.id}
       aria-controls={`nav-panel-${item.id}`}
       onClick={() => {
-        // A click straight after hover-opening should not immediately close the menu again.
-        if (openMenu === item.id && Date.now() - hoverOpenedAt.current < 400) return;
-        setOpenMenu(openMenu === item.id ? null : item.id);
+        cancelClose();
+        if (openMenu === item.id) {
+          // Clicking a hover-opened menu pins it open; clicking a pinned (or keyboard-opened) menu closes it.
+          if (openedBy.current === "hover") openedBy.current = "click";
+          else setOpenMenu(null);
+          return;
+        }
+        openedBy.current = "click";
+        setOpenMenu(item.id);
       }}
       onKeyDown={(e) => {
-        if (e.key === "ArrowDown") {
+        if (e.key === "ArrowDown" || e.key === "ArrowUp") {
           e.preventDefault();
+          if (openMenu !== item.id) openedBy.current = "click";
           setOpenMenu(item.id);
-          focusFirstLink(item.id);
+          focusLink(item.id, e.key === "ArrowDown" ? "first" : "last");
         }
       }}
       data-active={activeDeep(item) ? "true" : undefined}
@@ -218,7 +257,7 @@ export function Header({ items, logoUrl, logoAlt, logoOnBadge, siteName, positio
 
           <nav ref={navRef} aria-label="Main" className="hidden lg:block">
             <ul className="nav-list flex items-center">
-              {regular.map((item) => {
+              {regular.map((item, index) => {
                 if (!item.children.length) {
                   return (
                     <li key={item.id}>
@@ -228,21 +267,25 @@ export function Header({ items, logoUrl, logoAlt, logoOnBadge, siteName, positio
                 }
                 const isOpen = openMenu === item.id;
                 const mega = isMegaMenu(item);
+                const wide = mega && !isCompactMega(item);
+                // Compact panels in the right half of the menu open leftwards so they stay on screen.
+                const alignEnd = index >= regular.length / 2;
                 return (
                   <li
                     key={item.id}
                     data-menu={item.id}
-                    // Simple dropdowns hang from their trigger; mega menus span the header (positioned by <header>).
-                    className={mega ? "static" : "relative"}
+                    // Simple dropdowns and compact mega menus hang from their trigger; wide mega menus span the
+                    // header (positioned by <header>).
+                    className={wide ? "static" : "relative"}
                     onPointerEnter={hoverOpen(item.id)}
                     onPointerLeave={hoverClose}
                     onBlur={blurClose}
                   >
                     {trigger(item)}
                     {mega ? (
-                      <MegaPanel item={item} open={isOpen} active={active} />
+                      <MegaPanel item={item} open={isOpen} active={active} alignEnd={alignEnd} />
                     ) : (
-                      <div id={`nav-panel-${item.id}`} data-open={isOpen} className="nav-panel-wrap absolute left-0 top-full pt-3">
+                      <div id={`nav-panel-${item.id}`} data-open={isOpen} className="nav-panel-wrap absolute left-0 top-full pt-3" onKeyDown={panelKeyDown}>
                         <ul className="nav-panel min-w-60 p-2">
                           {item.children.map((c) => (
                             <li key={c.id}>
@@ -319,14 +362,27 @@ export function Header({ items, logoUrl, logoAlt, logoOnBadge, siteName, positio
 }
 
 /** Desktop mega menu: level-2 items with children become columns; plain level-2 links form a first column. */
-function MegaPanel({ item, open, active }: { item: ResolvedNavItem; open: boolean; active: (href: string) => boolean }) {
+function MegaPanel({
+  item,
+  open,
+  active,
+  alignEnd,
+}: {
+  item: ResolvedNavItem;
+  open: boolean;
+  active: (href: string) => boolean;
+  alignEnd: boolean;
+}) {
   const loose = item.children.filter((c) => !c.children.length);
   const columns = item.children.filter((c) => c.children.length);
-  const count = columns.length + (loose.length ? 1 : 0);
+  const count = megaColumnCount(item);
+  const compact = isCompactMega(item);
+  // Compact (1–2 columns): hangs from the trigger like a dropdown. Wide: spans the header container.
+  const wrapCls = compact ? `absolute top-full pt-3 ${alignEnd ? "right-0" : "left-0"}` : "absolute inset-x-0 top-full";
   return (
-    <div id={`nav-panel-${item.id}`} data-open={open} className="nav-panel-wrap absolute inset-x-0 top-full">
-      <div className="container-site pt-2">
-        <div className="nav-panel mega-panel">
+    <div id={`nav-panel-${item.id}`} data-open={open} className={`nav-panel-wrap ${wrapCls}`} onKeyDown={panelKeyDown}>
+      <div className={compact ? undefined : "container-site pt-2"}>
+        <div className="nav-panel mega-panel" data-compact={compact ? "true" : undefined}>
           {hasOverview(item) && (
             <NavLink item={{ ...item, label: `View all ${item.label}` }} className="mega-overview" active={active(item.href)}>
               <ArrowRight size={12} aria-hidden />
