@@ -30,14 +30,30 @@ const DEFAULT_HINT: Record<"light" | "dark", Record<keyof NavbarColours, string>
 
 const HEX = /^#[0-9a-fA-F]{6}$/;
 
-function ColourField({ label, help, value, hint, onChange }: { label: string; help?: string; value: string; hint: string; onChange: (v: string) => void }) {
+/** Hints like "navy 12%" are see-through defaults. A colour input can't show transparency, so the
+ *  swatch shows that colour mixed over the usual background (white in light mode, the dark bar in dark
+ *  mode), which is how it looks on the site. */
+const SEE_THROUGH: Record<string, string> = { navy: "#232450", white: "#F5F5FA" };
+const SWATCH_BASE = { light: "#FFFFFF", dark: "#14152F" } as const;
+function swatchFor(hint: string, mode: "light" | "dark"): string {
+  if (HEX.test(hint)) return hint;
+  const m = /^(navy|white) (\d+)%$/.exec(hint);
+  if (!m) return "#232450";
+  const a = Number(m[2]) / 100;
+  const ch = (hex: string, i: number) => parseInt(hex.slice(1 + i * 2, 3 + i * 2), 16);
+  const fg = SEE_THROUGH[m[1]];
+  const base = SWATCH_BASE[mode];
+  return `#${[0, 1, 2].map((i) => Math.round(ch(fg, i) * a + ch(base, i) * (1 - a)).toString(16).padStart(2, "0")).join("").toUpperCase()}`;
+}
+
+function ColourField({ label, help, value, hint, mode, onChange }: { label: string; help?: string; value: string; hint: string; mode: "light" | "dark"; onChange: (v: string) => void }) {
   const invalid = value !== "" && !HEX.test(value);
   return (
     <Field label={label} help={invalid ? "Use the format #RRGGBB, or clear it to use the default." : help}>
       <div className="flex items-center gap-2">
         <input
           type="color"
-          value={HEX.test(value) ? value : HEX.test(hint) ? hint : "#232450"}
+          value={HEX.test(value) ? value : swatchFor(hint, mode)}
           onChange={(e) => onChange(e.target.value.toUpperCase())}
           className="h-10 w-12 shrink-0 cursor-pointer rounded border border-line"
           aria-label={`${label} colour picker`}
@@ -189,6 +205,7 @@ export function NavbarStyleCard({ value, onChange }: { value: NavbarSettings; on
                 help={f.help}
                 value={value[mode][f.key]}
                 hint={DEFAULT_HINT[mode][f.key]}
+                mode={mode}
                 onChange={(v) => setColour(f.key, v)}
               />
             ))}
