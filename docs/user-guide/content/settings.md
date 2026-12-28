@@ -58,6 +58,24 @@ system and affect every page.
 | Footer description, Footer tagline, Copyright text | Footer text |
 | Social media links | Choose a **Platform** and enter the **URL** for each |
 
+## Navbar style
+
+Changes how the site header and its dropdown / mega menus look. Every option starts on **Default**, which
+keeps the KTM EduTech design-system look. **Reset all to defaults** puts every option back.
+
+| Setting | Notes |
+|---|---|
+| Position | **Sticky** (stays at the top while scrolling, the original behaviour), **Fixed** (always on top) or **Static** (scrolls away) |
+| Transparent at the top of the page | On: see-through until the visitor scrolls, then the glass background appears. Off: background always shown |
+| Bar height, Font size, Font weight, Link padding, Space between links | Size and spacing of the menu bar |
+| Background opacity, Glass blur | Below 100% opacity the blur shows through (glass effect). Blur 0 turns it off |
+| Colours (Light mode / Dark mode tabs) | Bar background, link colours, hover highlight, accent, borders and the panel colours. Leave a colour empty to use the default; use the format `#RRGGBB` |
+
+::: note
+Menu *links* are not edited here: use **Navigation**. If you give the bar a dark background, also check the
+**Panel** colours so dropdown text stays readable.
+:::
+
 ## Search engines (defaults)
 
 | Setting | Notes |

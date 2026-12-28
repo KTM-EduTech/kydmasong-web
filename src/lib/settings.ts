@@ -1,4 +1,5 @@
 import { z } from "zod";
+import { navbarSchema } from "./navbar";
 import { DEFAULT_EMBED_DOMAINS, MAX_EMBED_DOMAINS, isFrameAllowedHost, normaliseDomain } from "./embeds";
 
 const url = z.string().trim().url().or(z.literal(""));
@@ -48,6 +49,8 @@ export const settingsSchema = z.object({
     .max(MAX_EMBED_DOMAINS)
     .transform((list) => list.filter((d) => isFrameAllowedHost(d)))
     .default(DEFAULT_EMBED_DOMAINS),
+  /** Navbar style overrides (Admin → Settings → Navbar style). Defaults live in globals.css; see src/lib/navbar.ts. */
+  navbar: navbarSchema,
 });
 
 export type SiteSettings = z.infer<typeof settingsSchema>;
