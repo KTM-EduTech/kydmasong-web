@@ -42,6 +42,11 @@ time: Reference
 | Problem | What to do |
 |---|---|
 | A menu link is missing on the site | Is the item **Enabled**? Is the linked page **Published**? Did you select **Save menu**? |
+| A whole mega menu column is missing | Its heading links to an unpublished page or is not **Enabled**. Publish the page, or set the heading's URL to `#` |
+| An item opens a simple dropdown, not a mega menu | It has no third level. **Indent** at least one link twice, so that it sits under a column heading |
+| Links ended up under the wrong item after reordering | Moving a row does not move the items nested under it. Move them too, or leave the page without saving to start again |
+| *… URLs must start with https://, / or mailto:* | Correct the item's URL. `#` is also accepted, for headings that are only labels |
+| Menu links are hard to read at the top of the page | The bar is see-through there. Turn off **Transparent at the top of the page** under [Navbar style](#navbar-style), or change the link colour |
 | A redirect does nothing | Redirects only work for addresses that do not match an existing page. Check the old address is not still used by a page |
 | *Source must start with / and contain no spaces* | Write the old address as a path, such as `/old-page` |
 | *Destination must start with / or https://* | Use a path or a full web address |

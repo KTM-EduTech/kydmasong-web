@@ -16,10 +16,10 @@ It is built into the website itself, so there is nothing to install. You open it
 - **Pages** – edit any page, build new pages from ready-made sections, preview drafts and publish.
 - **Projects, Work experience, Skills and Services** – keep your portfolio and CV up to date.
 - **Media library** – upload images and PDFs, add alternative text, organise files in folders.
-- **Navigation** – change the header menu and the four footer menus.
+- **Navigation** – change the header menu, including mega menus, and the four footer menus.
 - **Enquiries** – read, reply to, archive or delete contact-form messages.
 - **Redirects** – send an old address to a new one.
-- **Settings** – logo, colours, contact details, footer text, social links and search-engine defaults.
+- **Settings** – logo, colours, navbar style, contact details, footer text, social links and search-engine defaults.
 - **Account & security** – change your password and manage two-factor sign-in.
 - **Blog** – write and schedule posts (the blog is switched off on the public site at the moment).
 

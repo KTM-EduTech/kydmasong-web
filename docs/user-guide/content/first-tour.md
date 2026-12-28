@@ -38,10 +38,10 @@ After signing in you land on the **Dashboard**, an overview of your website cont
 | Blog | Articles. Marked **Hidden** while the blog is switched off |
 | Categories & tags | Labels used to group projects and articles |
 | Media library | Images and PDFs used across the site |
-| Navigation | The header menu and footer menus |
+| Navigation | The header menu, including mega menus, and the footer menus |
 | Enquiries | Contact-form messages. A gold number shows unread messages |
 | Redirects | Forwarding from old addresses to new ones |
-| Settings | Site-wide details: logo, colours, contact, footer, search defaults |
+| Settings | Site-wide details: logo, colours, navbar style, contact, footer, search defaults |
 | Account & security | Your password and two-factor sign-in |
 | Help & guides | This guide |
 
