@@ -1,9 +1,8 @@
--- NOT YET RUN. Prepared 2026-12-17 on branch docs/ga4-policy-updates.
+-- NOT YET RUN. Prepared 2026-12-17; decisions filled in 2027-01-01 (consent banner, 14-month event data).
 -- Updates the live Cookie Policy and Privacy Policy for Google Analytics 4.
 -- Wording and steps: docs/ga4-policy-updates.md.
 --
 -- Run only when Kyd has approved the wording and GA4 is about to be switched on.
--- Fill in the settings below first: the script stops without changing anything until they are set.
 -- It also stops if either policy has been edited since 2026-12-17, so newer CMS edits are never overwritten.
 
 begin;
@@ -32,12 +31,12 @@ $$ select jsonb_set(doc, array[i::text, 'content'], (doc->i->'content') || jsonb
 
 do $do$
 declare
-  -- ===== SET ALL FOUR ======================================================
-  v_consent   text := 'TO DECIDE';   -- 'banner' or 'no-banner'
-  -- From GA4 > Admin > Data retention. On 2026-12-17 it showed: event '2 months', user '14 months', reset on.
-  v_event     text := 'TO CONFIRM';  -- '2 months' or '14 months'
-  v_user      text := 'TO CONFIRM';  -- '2 months' or '14 months'
-  v_reset     boolean := null;       -- true if "Reset on new user activity" is on, otherwise false
+  -- ===== DECISIONS (Kyd, 1 Jan 2027) =======================================
+  v_consent   text := 'banner';      -- 'banner' or 'no-banner'
+  -- From GA4 > Admin > Data retention. On 2027-01-01 it showed: event '14 months', user '14 months', reset on.
+  v_event     text := '14 months';   -- '2 months' or '14 months'
+  v_user      text := '14 months';   -- '2 months' or '14 months'
+  v_reset     boolean := true;       -- true if "Reset on new user activity" is on, otherwise false
   -- =========================================================================
   c_cookie  constant uuid := 'ad2919ec-2e56-4479-b202-bc7705171f9a';
   c_privacy constant uuid := 'b28a7753-5bad-4888-8983-cb3d714ad9e2';
@@ -57,7 +56,7 @@ begin
     || case when v_reset then ', restarting each time you visit.' else '.' end;
 
   if v_consent = 'banner' then
-    v_choice := 'Google Analytics is switched off until you accept analytics cookies. You can refuse, and you can change your choice at any time using the cookie settings on our website.';
+    v_choice := 'Google Analytics is switched off until you accept analytics cookies. You can refuse, and you can change your choice at any time using “Cookie settings” at the bottom of our website. If you withdraw your consent, Google Analytics stops and its cookies are deleted.';
     v_basis  := 'For website measurement with Google Analytics, we rely on your consent.';
   else
     v_choice := 'Google Analytics starts when you visit our website. You can opt out by blocking or deleting cookies in your browser, or by installing the Google Analytics opt-out browser add-on (https://tools.google.com/dlpage/gaoptout).';
@@ -91,11 +90,16 @@ begin
   -- 3.5 Analytics technologies (new)
   d := pg_temp.splice(d, 32, 31,
     pg_temp.node('heading', pg_temp.txt('3.5 Analytics Technologies')),
-    pg_temp.p('We use Google Analytics 4 to understand how visitors use our website, such as which pages are viewed and which external links are clicked. It sets these cookies:'),
+    pg_temp.p('We use Google Analytics 4 to understand how visitors use our website, such as which pages are viewed, which links and buttons are used, and that an enquiry was sent (never what it says). It sets these cookies:'),
     pg_temp.node('bulletList',
       pg_temp.node('listItem', pg_temp.node('paragraph', pg_temp.code('_ga'), pg_temp.txt(': distinguishes one visitor from another. Lasts up to two years.'))),
       pg_temp.node('listItem', pg_temp.node('paragraph', pg_temp.code('_ga_<ID>'), pg_temp.txt(': keeps track of a visit. Lasts up to two years.')))),
     pg_temp.p('We have switched off Google signals and ad personalisation in our website''s Analytics tag.'));
+  -- 3.2 Browser storage: the saved consent choice
+  if v_consent = 'banner' then
+    d := pg_temp.splice(d, 22, 21, pg_temp.node('paragraph', pg_temp.txt('The '), pg_temp.code('ktm-analytics-consent'),
+      pg_temp.txt(' key stores whether you accepted or rejected analytics cookies, so that we do not ask you on every page.')));
+  end if;
   d := jsonb_set(d, '{1,content,8,text}', to_jsonb(' ' || v_today));
   update public.page_sections set data = jsonb_set(data, '{body,content}', d) where id = c_cookie;
 
@@ -113,7 +117,7 @@ begin
     pg_temp.bold('Analytics technologies:'), pg_temp.txt(' Google Analytics uses cookies to measure how our website is used. See Section 7.5.'))));
   -- 7.5 Analytics
   d := pg_temp.splice(d, 64, 66,
-    pg_temp.p('We use Google Analytics 4 to understand how visitors use our website, such as which pages are viewed and which external links are clicked. It uses cookies and processes technical information such as browser, device and approximate location. We have switched off Google signals and ad personalisation in our website''s Analytics tag.'),
+    pg_temp.p('We use Google Analytics 4 to understand how visitors use our website, such as which pages are viewed, which links and buttons are used, and that an enquiry was sent (never what it says). It uses cookies and processes technical information such as browser, device and approximate location. We have switched off Google signals and ad personalisation in our website''s Analytics tag.'),
     pg_temp.p(v_choice),
     pg_temp.p('We do not currently use Google Tag Manager.'));
   -- 5. Legal basis
