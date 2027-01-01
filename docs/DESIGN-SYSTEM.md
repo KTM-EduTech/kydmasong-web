@@ -73,6 +73,15 @@ light (default) and dark themes (`[data-theme="dark"]`).
 - Layout is responsive: stacked and centred on mobile, two columns from `lg`. Hover/focus animations are
   disabled under `prefers-reduced-motion`.
 
+## Impact counters and testimonials
+
+- Publishing gate: `readCounters` and `readTestimonials` (`src/lib/`) run on the server and drop anything
+  not marked *Figure verified* / *Permission to publish obtained*, so it never reaches the visitor's page.
+  Draft preview shows those items with a "Preview only" label. Do not filter in the browser instead.
+- Counters count up once, and only if they start below the screen. The HTML always holds the final figure.
+- `Carousel.tsx` is a CSS scroll-snap row with buttons, dots and arrow keys. It never moves by itself.
+- Both respect `prefers-reduced-motion` and use the colour tokens above; no animation library is needed.
+
 ## Adding things
 
 - New section type: add a definition to `src/lib/sections.ts` and a renderer in

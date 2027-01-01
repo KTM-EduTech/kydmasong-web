@@ -26,7 +26,10 @@ projects · All projects · Services · Skills · Work experience · Cards · Pu
 Testimonials · Call to action · Contact form · Location and availability · Embed (Book Creator, YouTube,
 Google Maps) · Link groups · Image.
 
-*Impact counters* and *Testimonials* are hidden by default. Testimonials only show quotes where
+*Impact counters* and *Testimonials* are hidden by default. A counter is public only when its **Figure
+verified** switch is on. Each value counts up once as visitors reach it. Testimonials can also carry a
+photo, school or organisation, source, link and date, and **Hide for now** takes one off the site without
+deleting it. *Preview* shows the withheld items with a label, as long as the section itself is not hidden. Testimonials only show quotes where
 "Permission to publish obtained" is ticked.
 
 ## Rich text editor
