@@ -1,7 +1,8 @@
 "use client";
-import { useActionState, useRef, useState } from "react";
+import { useActionState, useEffect, useRef, useState } from "react";
 import { Send } from "@/components/icons";
 import { submitContact, type ContactState } from "@/app/actions/contact";
+import { track } from "@/lib/analytics";
 import { Recaptcha, type RecaptchaStatus } from "@/components/blocks/Recaptcha";
 
 const initial: ContactState = { ok: false, message: "" };
@@ -70,6 +71,10 @@ export function ContactForm({
     // Clear the prompt once ticked; show expiry/load problems straight away.
     setCaptchaError(status === "expired" || status === "error" ? (CAPTCHA_MESSAGES[status] ?? "") : "");
   };
+  // Counts accepted enquiries only (not attempts), and sends nothing the visitor typed.
+  useEffect(() => {
+    if (state.ok) track("generate_lead", { lead_source: "contact_form" });
+  }, [state]);
   const e = state.errors ?? {};
   const v = state.values ?? {};
   if (state.ok) {

@@ -1,17 +1,20 @@
 import { Header } from "@/components/site/Header";
 import { Footer } from "@/components/site/Footer";
-import { GoogleAnalytics } from "@/components/site/GoogleAnalytics";
+import { AnalyticsConsent } from "@/components/site/AnalyticsConsent";
+import { AnalyticsEvents } from "@/components/site/AnalyticsEvents";
 import { FramedLinkGuard } from "@/components/site/FramedLinkGuard";
 import { getNav, getSettings, isPreview } from "@/lib/data";
 import Link from "next/link";
 import { StructuredData } from "@/components/site/StructuredData";
 import { siteStructuredData } from "@/lib/seo/structured-data";
 import { navbarCss } from "@/lib/navbar";
+import { analyticsConfig } from "@/lib/analytics-config";
 
 export default async function SiteLayout({ children }: { children: React.ReactNode }) {
   const [settings, menus, preview] = await Promise.all([getSettings(), getNav(), isPreview()]);
   // Navbar style overrides from Admin → Settings → Navbar style (validated values only; see src/lib/navbar.ts).
   const navCss = navbarCss(settings.navbar);
+  const analytics = preview ? undefined : analyticsConfig();
   return (
     <>
       {navCss && <style>{navCss}</style>}
@@ -23,6 +26,8 @@ export default async function SiteLayout({ children }: { children: React.ReactNo
           </Link>
         </div>
       )}
+      {/* First in the page, so keyboard and screen-reader users meet the choice before the content. */}
+      {analytics && <AnalyticsConsent gaId={analytics.gaId} />}
       <Header
         items={menus.header ?? []}
         logoUrl={settings.logo_url}
@@ -35,8 +40,8 @@ export default async function SiteLayout({ children }: { children: React.ReactNo
       <main id="main" tabIndex={-1} className="outline-none">
         {children}
       </main>
-      <Footer settings={settings} menus={menus} />
-      {!preview && <GoogleAnalytics />}
+      <Footer settings={settings} menus={menus} analytics={analytics} />
+      {analytics?.gaId && <AnalyticsEvents />}
       <FramedLinkGuard />
       <StructuredData data={siteStructuredData(settings)} />
     </>
