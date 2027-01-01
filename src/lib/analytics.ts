@@ -1,12 +1,15 @@
 // GA4 custom events. GA4's enhanced measurement already records page views, scrolls, outbound clicks and
 // file downloads, so nothing here repeats those. Never pass anything a visitor typed.
 
+import { isAnalyticsRunning } from "@/lib/consent";
+
 type EventParams = Record<string, string>;
 export type AnalyticsEvent = { name: string; params: EventParams };
 type Region = "header" | "footer" | "content";
 
-/** Sends an event if GA4 is running on this page (production host, not framed, ID set). Otherwise does nothing. */
+/** Sends an event only while GA4 is running, which needs the visitor's consent. Otherwise does nothing. */
 export function track(name: string, params: EventParams = {}): void {
+  if (!isAnalyticsRunning()) return;
   const gtag = (window as Window & { gtag?: (...args: unknown[]) => void }).gtag;
   gtag?.("event", name, params);
 }

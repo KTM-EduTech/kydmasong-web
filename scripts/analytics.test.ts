@@ -1,5 +1,6 @@
 // Run: npm run test:analytics
 import { contentView, linkEvent } from "../src/lib/analytics";
+import { analyticsConfig } from "../src/lib/analytics-config";
 
 let fail = 0;
 let count = 0;
@@ -24,5 +25,10 @@ t("project launch", linkEvent("https://tool.ktmedu.dev/a?b=c", "/projects/repo-t
 t("other outbound links are left to GA4", linkEvent("https://github.com/x", "/about", O, "content"), null);
 t("footer social link on a project page is not a launch", linkEvent("https://github.com/x", "/projects/repo-tester", O, "footer"), null);
 t("javascript: is ignored", linkEvent("javascript:void(0)", "/", O, "header"), null);
+t("production with an ID uses GA4", analyticsConfig("production", "G-ABC123"), { gaId: "G-ABC123" });
+t("production without an ID has no banner and no GA4", analyticsConfig("production", ""), undefined);
+t("a malformed ID is refused", analyticsConfig("production", "G-ABC');alert(1)"), undefined);
+t("Deploy Preview shows the banner but never gets an ID", analyticsConfig("deploy-preview", "G-ABC123"), { gaId: null });
+t("branch deploys and local builds have neither", [analyticsConfig("branch-deploy", "G-ABC123") ?? null, analyticsConfig("", "G-ABC123") ?? null], [null, null]);
 console.log(`\n${count - fail}/${count} passed`);
 if (fail) process.exit(1);

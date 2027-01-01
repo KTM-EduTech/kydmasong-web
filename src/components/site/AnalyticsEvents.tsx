@@ -1,25 +1,20 @@
 "use client";
 
-import { useEffect } from "react";
+import { useEffect, useSyncExternalStore } from "react";
 import { usePathname } from "next/navigation";
 import { contentView, linkEvent, track } from "@/lib/analytics";
+import { isAnalyticsRunning, subscribe } from "@/lib/consent";
 
 /** Sends the site's GA4 custom events (see src/lib/analytics.ts). Renders nothing. */
 export function AnalyticsEvents() {
   const path = usePathname();
+  const running = useSyncExternalStore(subscribe, isAnalyticsRunning, () => false);
 
+  // Waits for consent: when it is given, the page being read counts too.
   useEffect(() => {
-    const view = contentView(path);
-    if (!view) return;
-    // GoogleAnalytics defines gtag just after hydration, so the first page waits for it briefly.
-    let tries = 0;
-    const timer = window.setInterval(() => {
-      const ready = "gtag" in window;
-      if (ready) track(view.name, view.params);
-      if (ready || ++tries >= 20) window.clearInterval(timer);
-    }, 250);
-    return () => window.clearInterval(timer);
-  }, [path]);
+    const view = running ? contentView(path) : null;
+    if (view) track(view.name, view.params);
+  }, [path, running]);
 
   useEffect(() => {
     const onClick = (event: MouseEvent) => {

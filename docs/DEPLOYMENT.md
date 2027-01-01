@@ -37,6 +37,7 @@ Set these in Netlify → *Site configuration → Environment variables* (and in 
 | `RECAPTCHA_SECRET_KEY` | Same registration as the site key. Required: the server rejects every enquiry without it | **Yes** |
 | `RESEND_API_KEY` | Resend → API keys → *Sending access*, limited to `kydmasong.net`. Emails each enquiry to `contact@kydmasong.net` from `website@kydmasong.net` | **Yes** |
 | `CRON_SECRET` | Any long random string you create | **Yes** |
+| `NEXT_PUBLIC_GA_MEASUREMENT_ID` | GA4 → Admin → Data streams → *Kyd Tantano Masong Website* (`G-87VETMYJ8V`). **Production context only.** Empty = no analytics and no cookie banner. See section 13 | No |
 | `NEXT_PUBLIC_NOINDEX` | `1` on the temporary netlify.app site (hidden from search engines); remove when the real domain goes live | No |
 
 Never put the Supabase `service_role` key or the database password in the website environment.
@@ -237,3 +238,36 @@ shows the page as not approved), run the checks above, and open a pull request f
 
 **Rollback.** Revert the pull request (or publish the previous deploy in Netlify). Every page then returns to
 `frame-ancestors 'self'` plus `X-Frame-Options: SAMEORIGIN`.
+
+## 13. Google Analytics 4 and the consent banner
+
+GA4 is opt-in. Nothing is requested from Google Analytics until a visitor presses **Accept**.
+
+| Where | Banner | GA4 |
+|---|---|---|
+| Production on `www.kydmasong.net`, ID set | Yes | After Accept only |
+| Production without an ID | No | No |
+| Deploy Preview | Yes, for review | Never |
+| Pages framed by RespoTester, CMS preview, `/admin` | No | No |
+
+- **Code.** `src/lib/consent.ts` (stores the choice, starts and stops GA4), `src/components/site/AnalyticsConsent.tsx`
+  (banner and the footer's "Cookie settings"), `src/lib/analytics-config.ts` (the table above).
+- **The choice** is kept in the visitor's browser under `ktm-analytics-consent`. Rejecting later stops GA4 at once and
+  deletes `_ga` and `_ga_<ID>`. `_ga` is shared with other kydmasong.net subdomains, so a site such as
+  `apps.kydmasong.net` will then count that person as a new visitor.
+- **Events** (`src/lib/analytics.ts`), on top of GA4's own page views, scrolls, outbound clicks and downloads:
+
+| Event | When | Parameters |
+|---|---|---|
+| `view_content` | A project, blog post, Services, Resources or SitesKit page is viewed | `content_type`, `content_id` |
+| `contact_click` | A link to the contact page, an email address or a phone number | `contact_method`, `link_location` |
+| `navigation_click` | Any other internal link in the header or footer | `link_location`, `destination` |
+| `project_launch` | An external link on a project page | `content_id`, `link_domain` |
+| `generate_lead` | The contact form was accepted | `lead_source` |
+
+Nothing a visitor types is ever sent.
+
+**Switching it on, in this order:** merge → run the policy script (`docs/ga4-policy-updates.md`) → set the ID in Netlify,
+Production context → one production deploy. Do not install Google Tag Manager as well: it would count visits twice.
+
+**Switching it off:** clear the variable and redeploy.
