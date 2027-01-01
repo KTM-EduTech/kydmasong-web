@@ -12,6 +12,9 @@ export function Carousel({ label, itemName, items }: { label: string; itemName: 
   const track = useRef<HTMLUListElement>(null);
   const [view, setView] = useState({ index: 0, perView: items.length });
   const [announce, setAnnounce] = useState("");
+  /** The card a button or key is scrolling to. While set, the label shows it instead of following the scroll. */
+  const target = useRef<number | null>(null);
+  const settle = useRef(0);
   const count = items.length;
 
   useEffect(() => {
@@ -23,15 +26,31 @@ export function Carousel({ label, itemName, items }: { label: string; itemName: 
       const step = b.offsetLeft - a.offsetLeft;
       if (step <= 0) return;
       const perView = Math.max(1, Math.min(count, Math.round(el.clientWidth / step)));
-      const index = Math.max(0, Math.min(count - perView, Math.round(el.scrollLeft / step)));
+      const index = Math.max(0, Math.min(count - perView, target.current ?? Math.round(el.scrollLeft / step)));
       setView((v) => (v.index === index && v.perView === perView ? v : { index, perView }));
     };
+    // The scroll has finished, or the visitor has taken over: follow the real position again.
+    const release = () => {
+      window.clearTimeout(settle.current);
+      target.current = null;
+      measure();
+    };
+    const onScroll = () => {
+      // Fallback for browsers without "scrollend".
+      window.clearTimeout(settle.current);
+      settle.current = window.setTimeout(release, 400);
+      measure();
+    };
+    const takeover = ["scrollend", "wheel", "touchstart"];
     const ro = new ResizeObserver(measure);
     ro.observe(el);
-    el.addEventListener("scroll", measure, { passive: true });
+    el.addEventListener("scroll", onScroll, { passive: true });
+    takeover.forEach((e) => el.addEventListener(e, release, { passive: true }));
     return () => {
       ro.disconnect();
-      el.removeEventListener("scroll", measure);
+      window.clearTimeout(settle.current);
+      el.removeEventListener("scroll", onScroll);
+      takeover.forEach((e) => el.removeEventListener(e, release));
     };
   }, [count]);
 
@@ -44,6 +63,8 @@ export function Carousel({ label, itemName, items }: { label: string; itemName: 
     const i = Math.max(0, Math.min(last, to));
     const card = el?.children[i] as HTMLElement | undefined;
     if (!el || !card || i === index) return;
+    target.current = i;
+    setView({ index: i, perView });
     const still = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
     el.scrollTo({ left: card.offsetLeft - (el.children[0] as HTMLElement).offsetLeft, behavior: still ? "instant" : "smooth" });
     setAnnounce(`Showing ${itemName} ${range(i)}`);
