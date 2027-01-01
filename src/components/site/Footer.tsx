@@ -1,5 +1,6 @@
 import Link from "next/link";
 import { ArrowUp, Mail, MapPin, Navigation, SocialIcon } from "@/components/icons";
+import { CookieSettingsButton } from "@/components/site/AnalyticsConsent";
 import type { ResolvedNavItem } from "@/lib/types";
 import type { SiteSettings } from "@/lib/settings";
 
@@ -31,7 +32,9 @@ function FooterLinks({ title, items }: { title: string; items?: ResolvedNavItem[
   );
 }
 
-export function Footer({ settings: s, menus }: { settings: SiteSettings; menus: Record<string, ResolvedNavItem[]> }) {
+type FooterProps = { settings: SiteSettings; menus: Record<string, ResolvedNavItem[]>; analytics?: { gaId: string | null } };
+
+export function Footer({ settings: s, menus, analytics }: FooterProps) {
   return (
     <footer className="mt-24 bg-band text-on-band">
       <div className="container-site py-16">
@@ -108,6 +111,7 @@ export function Footer({ settings: s, menus }: { settings: SiteSettings; menus: 
                 {i.label}
               </Link>
             ))}
+            {analytics && <CookieSettingsButton gaId={analytics.gaId} />}
             <a
               href="#main"
               className="ml-2 inline-flex items-center gap-1.5 rounded-full bg-gold px-4 py-2 text-sm font-semibold text-navy transition hover:-translate-y-0.5"
