@@ -1,5 +1,6 @@
 -- NOT YET RUN. Prepared 2026-12-17; decisions filled in 2027-01-01 (consent banner, 14-month event data).
--- Updates the live Cookie Policy and Privacy Policy for Google Analytics 4.
+-- Updates the live Cookie Policy and Privacy Policy for Google Analytics 4, and describes Google reCAPTCHA
+-- and Resend as in use (checked on the live site and in Resend on 2027-01-01).
 -- Wording and steps: docs/ga4-policy-updates.md.
 --
 -- Run only when Kyd has approved the wording and GA4 is about to be switched on.
@@ -85,8 +86,14 @@ begin
     pg_temp.node('paragraph', pg_temp.bold('Google Analytics')),
     pg_temp.p('Provides website measurement. It processes technical and usage information, such as pages viewed, links clicked, browser, device and approximate location.'),
     pg_temp.node('paragraph', pg_temp.txt('Provider information: '), pg_temp.txt('https://policies.google.com/privacy')),
+    pg_temp.node('paragraph', pg_temp.bold('Google reCAPTCHA')),
+    pg_temp.p('Protects the contact form from spam. It loads on pages that show the contact form and processes technical information and interaction signals.'),
+    pg_temp.node('paragraph', pg_temp.txt('Provider information: '), pg_temp.txt('https://policies.google.com/privacy')),
+    pg_temp.node('paragraph', pg_temp.bold('Resend')),
+    pg_temp.p('Emails contact form enquiries to us. This happens on our server and sets no cookies in your browser.'),
+    pg_temp.node('paragraph', pg_temp.txt('Provider information: '), pg_temp.txt('https://resend.com/legal/privacy-policy')),
     d->42,
-    pg_temp.p('Google reCAPTCHA, Resend, Google Tag Manager and other third-party integrations will be disclosed in this policy when they are activated in production and their actual processing has been verified.'));
+    pg_temp.p('Google Tag Manager and other third-party integrations will be disclosed in this policy when they are activated in production and their actual processing has been verified.'));
   -- 3.5 Analytics technologies (new)
   d := pg_temp.splice(d, 32, 31,
     pg_temp.node('heading', pg_temp.txt('3.5 Analytics Technologies')),
@@ -95,9 +102,13 @@ begin
       pg_temp.node('listItem', pg_temp.node('paragraph', pg_temp.code('_ga'), pg_temp.txt(': distinguishes one visitor from another. Lasts up to two years.'))),
       pg_temp.node('listItem', pg_temp.node('paragraph', pg_temp.code('_ga_<ID>'), pg_temp.txt(': keeps track of a visit. Lasts up to two years.')))),
     pg_temp.p('We have switched off Google signals and ad personalisation in our website''s Analytics tag.'));
+  -- 3.4 Security verification: reCAPTCHA is live
+  d := pg_temp.splice(d, 28, 31,
+    pg_temp.p('The contact form uses Google reCAPTCHA v2 (the "I''m not a robot" checkbox) to help prevent spam and abusive submissions.'),
+    pg_temp.p('It loads on pages that show the contact form. Google may use cookies or similar technologies to provide this check.'));
   -- 3.2 Browser storage: the saved consent choice
   if v_consent = 'banner' then
-    d := pg_temp.splice(d, 22, 21, pg_temp.node('paragraph', pg_temp.txt('The '), pg_temp.code('ktm-analytics-consent'),
+    d := pg_temp.splice(d, 23, 22, pg_temp.node('paragraph', pg_temp.txt('The '), pg_temp.code('ktm-analytics-consent'),
       pg_temp.txt(' key stores whether you accepted or rejected analytics cookies, so that we do not ask you on every page.')));
   end if;
   d := jsonb_set(d, '{1,content,8,text}', to_jsonb(' ' || v_today));
@@ -113,6 +124,8 @@ begin
   -- 10. International transfers
   d := pg_temp.splice(d, 85, 84, pg_temp.p('Google may process Google Analytics data outside Thailand.'));
   -- 8. Cookies
+  d := jsonb_set(d, '{74,content,2}', pg_temp.node('listItem', pg_temp.node('paragraph',
+    pg_temp.bold('Security technologies:'), pg_temp.txt(' Google reCAPTCHA protects our contact form and may use cookies or similar technologies. See Section 7.4.'))));
   d := jsonb_set(d, '{74,content,3}', pg_temp.node('listItem', pg_temp.node('paragraph',
     pg_temp.bold('Analytics technologies:'), pg_temp.txt(' Google Analytics uses cookies to measure how our website is used. See Section 7.5.'))));
   -- 7.5 Analytics
@@ -120,6 +133,14 @@ begin
     pg_temp.p('We use Google Analytics 4 to understand how visitors use our website, such as which pages are viewed, which links and buttons are used, and that an enquiry was sent (never what it says). It uses cookies and processes technical information such as browser, device and approximate location. We have switched off Google signals and ad personalisation in our website''s Analytics tag.'),
     pg_temp.p(v_choice),
     pg_temp.p('We do not currently use Google Tag Manager.'));
+  -- 7.4 Google reCAPTCHA (live)
+  d := pg_temp.splice(d, 59, 61,
+    pg_temp.p('We use Google reCAPTCHA v2 on our contact form to identify automated or malicious activity.'),
+    pg_temp.p('Google processes technical information and interaction signals to assess whether a submission is likely to be automated. When you submit the form, our server sends Google the result of the check and your IP address to verify it.'));
+  -- 7.3 Resend (live)
+  d := pg_temp.splice(d, 54, 56,
+    pg_temp.p('We use Resend to email contact form enquiries to us.'),
+    pg_temp.p('Resend processes the information needed to deliver that email: your name, email address, enquiry type, subject and message, and technical delivery information.'));
   -- 5. Legal basis
   d := pg_temp.splice(d, 34, 33, pg_temp.p(v_basis));
   -- 4. Purposes table
