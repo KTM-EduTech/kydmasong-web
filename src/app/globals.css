@@ -98,10 +98,17 @@ html {
 /* While the cookie bar is open, keep the end of the page and focused elements clear of it. */
 html:has(.consent-bar) { scroll-padding-bottom: 12rem; }
 body:has(.consent-bar) { padding-bottom: 11rem; }
+/* On the narrowest phones the text wraps to one more line. */
+@media (max-width: 23.99rem) {
+  html:has(.consent-bar) { scroll-padding-bottom: 13rem; }
+  body:has(.consent-bar) { padding-bottom: 12.5rem; }
+}
 @media (min-width: 48rem) {
   html:has(.consent-bar) { scroll-padding-bottom: 7rem; }
   body:has(.consent-bar) { padding-bottom: 5.5rem; }
 }
+/* Tablets: the text needs one more line than on a desktop. */
+@media (min-width: 48rem) and (max-width: 63.99rem) { body:has(.consent-bar) { padding-bottom: 6.5rem; } }
 
 body {
   background: var(--bg);
@@ -836,3 +843,28 @@ a.mega-heading:focus-visible { color: var(--mega-text-hover); }
   .nav-link,
   .nav-panel-link { transition: none; }
 }
+
+/* ===================================================================== Impact counters (StatCounters.tsx)
+   Hidden only until the script is ready to count from zero; shown after 3 s regardless, as for .reveal. */
+@media screen and (prefers-reduced-motion: no-preference) {
+  .reveal-on dl:not([data-ready]) .kyd-count { opacity: 0; animation: reveal-failsafe 0.01s linear 3s forwards; }
+}
+
+/* ===================================================================== Card carousel (Carousel.tsx)
+   The padding and equal negative margin leave room for the cards' hover lift, shadow and focus ring. */
+.kyd-carousel {
+  position: relative;
+  display: flex;
+  gap: 1.5rem;
+  margin: -1rem -0.5rem;
+  padding: 1rem 0.5rem;
+  overflow-x: auto;
+  overscroll-behavior-x: contain;
+  scroll-snap-type: x mandatory;
+  scroll-padding-inline: 0.5rem;
+  scrollbar-width: none;
+}
+.kyd-carousel::-webkit-scrollbar { display: none; }
+.kyd-carousel > li { flex: 0 0 100%; min-width: 0; scroll-snap-align: start; }
+@media (min-width: 768px) { .kyd-carousel[data-count="2"] > li { flex-basis: calc((100% - 1.5rem) / 2); } }
+@media print { .kyd-carousel { flex-wrap: wrap; overflow: visible; } }

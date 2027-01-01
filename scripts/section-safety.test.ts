@@ -15,6 +15,9 @@ import { validateSections } from "../src/lib/section-validate";
 import { collectMediaIds } from "../src/lib/media";
 import { MAX_TEMPLATE_SECTIONS, isMissingTableError, parseTemplate, snapshotSections, templateSummary, validateTemplate } from "../src/lib/templates";
 import { skillsHeadingId } from "../src/components/blocks/SkillsFilter";
+import { COUNTER_ICONS, countAt, easeOut, parseCount, percentOf, readCounters } from "../src/lib/counters";
+import { initials, readTestimonials } from "../src/lib/testimonials";
+import { StatCounters } from "../src/components/blocks/StatCounters";
 
 let fail = 0;
 let n = 0;
@@ -205,6 +208,37 @@ const cats = ["Web Development", "AI & Tools", "Web-Development"];
 const ids = cats.map((c) => skillsHeadingId(c, cats));
 t("ids contain no spaces or symbols", ids.every((i) => /^[a-z0-9-]+$/.test(i)), ids.join(", "));
 t("ids are unique even for similar names", new Set(ids).size === ids.length, ids.join(", "));
+
+// Impact counters (sample values only)
+const savedCounters = [
+  { value: "20+", label: "Saved before verification existed" },
+  { value: "1,250+", label: "Verified", icon: "students", verified: true },
+  { value: "", label: "No value", verified: true },
+  { value: "5", label: "Text is not a yes", verified: "true" },
+];
+t("counters: only verified figures are public", JSON.stringify(readCounters(savedCounters).map((c) => c.label)) === '["Verified"]');
+t("counters: draft preview also gets the unverified ones, marked", readCounters(savedCounters, true).filter((c) => !c.verified).length === 2);
+t("counters: junk and unknown icons handled", readCounters("x").length === 0 && readCounters([null, "a", []], true).length === 0 && readCounters([{ value: "1", label: "a", icon: "evil", verified: true }])[0].icon === "none");
+t("counters: text around the number kept", JSON.stringify(parseCount("£1,250.50+")) === JSON.stringify({ prefix: "£", suffix: "+", target: 1250.5, decimals: 2, grouped: true }));
+t("counters: values without exactly one number don't count", ["24/7", "2019–2026", "Many", "1,25", "0"].every((v) => parseCount(v) === null));
+t("counters: starts at zero, keeps its format, ends exactly as typed", countAt("1,250+", 0) === "0+" && countAt("4.5/", 0) === "0.0/" && countAt("2000+", 0.99) === "1999+" && ["1,250+", "007", "98 %", "24/7"].every((v) => countAt(v, 1) === v));
+t("counters: every value shown mid-count is at or below the target", [0, 0.2, 0.5, 0.9, 0.999].every((p) => Number(countAt("88", p)) <= 88));
+t("counters: same pace as the example (cubic ease-out)", easeOut(0) === 0 && easeOut(0.5) === 0.875 && easeOut(1) === 1 && countAt("1,000", 0.5) === "875");
+t("counters: only percentages up to 100 get a bar", percentOf("98%") === 98 && percentOf("4.5 %") === 4.5 && ["150%", "88+", "24/7", "-5%", "1,250+"].every((v) => percentOf(v) === null));
+const counterHtml = renderToStaticMarkup(createElement(StatCounters, { items: readCounters(savedCounters) }));
+t("counters: the page arrives with the final figure in it", (counterHtml.match(/1,250\+/g) ?? []).length === 2 && !counterHtml.includes("Preview only"), counterHtml);
+t("counters: CMS offers every icon and the verified switch", SECTION_BY_TYPE.stats.fields.some((f) => f.type === "items" && f.fields.some((x) => x.key === "verified") && f.fields.some((x) => x.type === "select" && x.options.length === COUNTER_ICONS.length)));
+
+// Testimonials (sample text only)
+const q = { quote: "Sample text", name: "Sample Person" };
+const savedQuotes = [q, { ...q, permission: true }, { ...q, permission: true, hidden: true }, { ...q, permission: "true" }, { quote: "No name", permission: true }, { name: "No quote", permission: true }];
+t("testimonials: only named quotes with permission that are not hidden are public", readTestimonials(savedQuotes).length === 1);
+t("testimonials: draft preview says why the others are withheld", JSON.stringify(readTestimonials(savedQuotes, true).map((x) => x.withheld)) === '["permission",null,"hidden","permission"]');
+t("testimonials: source links must be https", ["javascript:alert(1)", "http://a.b", "//a.b", "/x"].every((u) => readTestimonials([{ ...q, permission: true, source: "google", source_url: u }])[0].sourceUrl === ""));
+t("testimonials: source names", readTestimonials([{ ...q, permission: true, source: "google" }])[0].source === "Google review" && readTestimonials([{ ...q, permission: true, source: "other", source_name: "School newsletter" }])[0].source === "School newsletter" && readTestimonials([{ ...q, permission: true }])[0].source === "");
+t("testimonials: pasted quotation marks are not doubled", readTestimonials([{ ...q, quote: "“Sample”", permission: true }])[0].quote === "Sample");
+t("testimonials: initials", initials("Sample Middle Person") === "SP" && initials("Sample") === "S" && initials("สมชาย ใจดี").length > 0 && initials("") === "");
+t("testimonials: photo uses the media library", collectMediaIds([{ items: [{ photo_id: "759805e6-2fac-5842-9963-b6519eef1e27" }] }]).size === 1);
 
 console.log(`\n${n - fail} of ${n} passed`);
 process.exit(fail ? 1 : 0);

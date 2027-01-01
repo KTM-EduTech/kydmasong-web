@@ -7,6 +7,8 @@ import { plainToHtml, renderRichText, richOrPlainHtml } from "@/lib/richtext/ren
 import { EMBED_SANDBOX, embedAspectRatio, toEmbedUrl } from "@/lib/sections";
 import { mapsEmbedForCoords, mapsOpenLink } from "@/lib/maps";
 import { resolveEmbed } from "@/lib/embeds";
+import { readCounters } from "@/lib/counters";
+import { initials, readTestimonials, type Testimonial } from "@/lib/testimonials";
 import { EmbedView } from "./EmbedFrame";
 import { getExperiences, getProjects, getServices, getSettings, getSkills, isPreview } from "@/lib/data";
 import { Reveal } from "@/components/site/Reveal";
@@ -21,6 +23,8 @@ import { ImageCompare } from "./ImageCompare";
 import { SkillsFilter } from "./SkillsFilter";
 import { ProjectsFilter } from "./ProjectsFilter";
 import { ContactForm } from "./ContactForm";
+import { StatCounters } from "./StatCounters";
+import { Carousel } from "./Carousel";
 import { HeroActions, HeroFigures, HighlightedHeading, type HeroAction, type HeroFigure } from "./HeroFigures";
 
 import { Btn, SectionHead, arr, isExternal, safeHref, str, type D } from "./shared";
@@ -516,46 +520,70 @@ function PullQuote({ d }: { d: D }) {
 }
 
 /* ---------------------------------------------------------------- Stats */
-function Stats({ d }: { d: D }) {
-  const items = arr<{ value?: string; label?: string }>(d, "items").filter((i) => i.value && i.label);
+async function Stats({ d }: { d: D }) {
+  // Visitors only ever get verified figures; the admin's draft preview also shows the others, labelled.
+  const items = readCounters(d.items, await isPreview());
   if (!items.length) return null;
   return (
-    <section className="bg-band py-20 text-on-band">
+    <section className="bg-band py-16 text-on-band md:py-24">
       <div className="container-site">
-        {str(d, "heading") && <h2 className="h2 mb-12">{str(d, "heading")}</h2>}
-        <dl className="grid gap-10 sm:grid-cols-2 lg:grid-cols-4">
-          {items.map((s, i) => (
-            <div key={i}>
-              <dt className="text-on-band/70">{s.label}</dt>
-              <dd className="mt-2 font-display text-5xl tracking-wide text-gold">{s.value}</dd>
-            </div>
-          ))}
-        </dl>
+        {str(d, "heading") && <h2 className="h2 mb-10 md:mb-12">{str(d, "heading")}</h2>}
+        <StatCounters items={items} />
       </div>
     </section>
   );
 }
 
 /* --------------------------------------------------------- Testimonials */
-function Testimonials({ d }: { d: D }) {
-  // Only quotes explicitly marked as having permission are ever shown.
-  const items = arr<{ quote?: string; name?: string; role?: string; permission?: boolean }>(d, "items").filter(
-    (t) => t.permission === true && t.quote && t.name,
+function TestimonialCard({ t, media }: { t: Testimonial; media: MediaMap }) {
+  const source = [t.source, t.date].filter(Boolean).join(" · ");
+  return (
+    <figure className="flex h-full flex-col rounded-[1.75rem] border border-line bg-surface p-7 transition duration-300 hover:-translate-y-1 hover:border-gold hover:shadow-lg hover:shadow-gold/20 md:p-9">
+      <Quote size={30} className="text-gold" />
+      <blockquote className="mt-5 flex-1 whitespace-pre-line text-lg">“{t.quote}”</blockquote>
+      <figcaption className="mt-7 flex items-center gap-4 border-t border-line pt-6">
+        <span className="relative grid h-14 w-14 shrink-0 place-items-center overflow-hidden rounded-full bg-bg-alt font-semibold" aria-hidden>
+          {/* Decorative: the name is next to it. */}
+          {t.photoId && media[t.photoId] ? <MediaImage id={t.photoId} media={media} fill sizes="3.5rem" altOverride="" /> : initials(t.name)}
+        </span>
+        <span className="min-w-0">
+          <span className="block font-semibold">{t.name}</span>
+          {(t.role || t.affiliation) && <span className="block text-sm text-muted">{[t.role, t.affiliation].filter(Boolean).join(", ")}</span>}
+          {source && (
+            <span className="mt-1 block text-sm text-muted">
+              {t.sourceUrl && t.source ? (
+                <a href={t.sourceUrl} target="_blank" rel="noopener noreferrer" className="link-underline inline-flex items-center gap-1.5 font-medium text-ink">
+                  {source} <ArrowUpRight size={12} />
+                  <span className="sr-only"> (opens in a new tab)</span>
+                </a>
+              ) : (
+                source
+              )}
+            </span>
+          )}
+        </span>
+      </figcaption>
+      {t.withheld && (
+        <p className="mt-5 self-start rounded-full border border-dashed border-ink/50 px-3 py-1 text-xs">
+          {t.withheld === "permission" ? "Preview only: no permission recorded" : "Preview only: hidden"}
+        </p>
+      )}
+    </figure>
   );
+}
+
+async function Testimonials({ d, media }: { d: D; media: MediaMap }) {
+  // Visitors only ever get quotes marked as having permission; the admin's draft preview labels the others.
+  const items = readTestimonials(d.items, await isPreview());
   if (!items.length) return null;
+  const heading = str(d, "heading");
   return (
     <section className="py-20 md:py-28">
       <div className="container-site">
-        {str(d, "heading") && <h2 className="h2 mb-12">{str(d, "heading")}</h2>}
-        <ul className="grid gap-6 md:grid-cols-2">
-          {items.map((t, i) => (
-            <Reveal as="li" key={i} className="rounded-[1.75rem] border border-line bg-surface p-8">
-              <blockquote className="text-lg">“{t.quote}”</blockquote>
-              <p className="mt-5 font-semibold">{t.name}</p>
-              {t.role && <p className="text-sm text-muted">{t.role}</p>}
-            </Reveal>
-          ))}
-        </ul>
+        {heading && <h2 className="h2 mb-10 md:mb-12">{heading}</h2>}
+        <div className={items.length === 1 ? "mx-auto max-w-3xl" : ""}>
+          <Carousel label={heading || "Testimonials"} itemName="testimonial" items={items.map((t, i) => <TestimonialCard key={i} t={t} media={media} />)} />
+        </div>
       </div>
     </section>
   );
@@ -933,7 +961,7 @@ async function renderSection(s: Section, first: boolean, media: MediaMap) {
     case "cards": return await Cards({ d });
     case "quote": return await PullQuote({ d });
     case "stats": return await Stats({ d });
-    case "testimonials": return await Testimonials({ d });
+    case "testimonials": return await Testimonials({ d, media });
     case "cta": return await Cta({ d });
     case "contact_form": return await ContactBlock({ d });
     case "location": return await Location({ d });
