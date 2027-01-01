@@ -53,12 +53,20 @@ export function parseCount(value: string): CountTarget | null {
   return { prefix: m[1], suffix: m[4], target, decimals: m[3] ? m[3].length - 1 : 0, grouped: m[2].includes(",") };
 }
 
+/** The pace of the count and its bar: quick start, gentle finish. */
+export const easeOut = (progress: number) => 1 - Math.pow(1 - Math.min(1, Math.max(0, progress)), 3);
+
+/** How full the bar under a percentage is ("98%" → 98). Null for everything else: other figures have no maximum to compare with. */
+export function percentOf(value: string): number | null {
+  const c = parseCount(value);
+  return c && !c.prefix.trim() && /^\s*%/.test(c.suffix) && c.target <= 100 ? c.target : null;
+}
+
 /** The text part-way through the count. `progress` runs from 0 to 1; at 1 the value is shown exactly as typed. */
 export function countAt(value: string, progress: number): string {
   const c = progress < 1 ? parseCount(value) : null;
   if (!c) return value;
-  const eased = 1 - Math.pow(1 - Math.max(0, progress), 3); // quick start, gentle finish
   const scale = 10 ** c.decimals;
-  const n = Math.floor(eased * c.target * scale) / scale;
+  const n = Math.floor(easeOut(progress) * c.target * scale) / scale;
   return `${c.prefix}${n.toLocaleString("en-GB", { minimumFractionDigits: c.decimals, maximumFractionDigits: c.decimals, useGrouping: c.grouped })}${c.suffix}`;
 }

@@ -78,7 +78,8 @@ light (default) and dark themes (`[data-theme="dark"]`).
 - Publishing gate: `readCounters` and `readTestimonials` (`src/lib/`) run on the server and drop anything
   not marked *Figure verified* / *Permission to publish obtained*, so it never reaches the visitor's page.
   Draft preview shows those items with a "Preview only" label. Do not filter in the browser instead.
-- Counters count up once, and only if they start below the screen. The HTML always holds the final figure.
+- Counters count up once per page load (2 s, cubic ease-out) when a quarter of them can be seen, not counting
+  any part behind the cookie bar. The HTML always holds the final figure. Percentages also get a bar.
 - `Carousel.tsx` is a CSS scroll-snap row with buttons, dots and arrow keys. It never moves by itself.
 - Both respect `prefers-reduced-motion` and use the colour tokens above; no animation library is needed.
 

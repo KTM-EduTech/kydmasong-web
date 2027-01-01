@@ -15,7 +15,7 @@ import { validateSections } from "../src/lib/section-validate";
 import { collectMediaIds } from "../src/lib/media";
 import { MAX_TEMPLATE_SECTIONS, isMissingTableError, parseTemplate, snapshotSections, templateSummary, validateTemplate } from "../src/lib/templates";
 import { skillsHeadingId } from "../src/components/blocks/SkillsFilter";
-import { COUNTER_ICONS, countAt, parseCount, readCounters } from "../src/lib/counters";
+import { COUNTER_ICONS, countAt, easeOut, parseCount, percentOf, readCounters } from "../src/lib/counters";
 import { initials, readTestimonials } from "../src/lib/testimonials";
 import { StatCounters } from "../src/components/blocks/StatCounters";
 
@@ -223,6 +223,8 @@ t("counters: text around the number kept", JSON.stringify(parseCount("£1,250.50
 t("counters: values without exactly one number don't count", ["24/7", "2019–2026", "Many", "1,25", "0"].every((v) => parseCount(v) === null));
 t("counters: starts at zero, keeps its format, ends exactly as typed", countAt("1,250+", 0) === "0+" && countAt("4.5/", 0) === "0.0/" && countAt("2000+", 0.99) === "1999+" && ["1,250+", "007", "98 %", "24/7"].every((v) => countAt(v, 1) === v));
 t("counters: every value shown mid-count is at or below the target", [0, 0.2, 0.5, 0.9, 0.999].every((p) => Number(countAt("88", p)) <= 88));
+t("counters: same pace as the example (cubic ease-out)", easeOut(0) === 0 && easeOut(0.5) === 0.875 && easeOut(1) === 1 && countAt("1,000", 0.5) === "875");
+t("counters: only percentages up to 100 get a bar", percentOf("98%") === 98 && percentOf("4.5 %") === 4.5 && ["150%", "88+", "24/7", "-5%", "1,250+"].every((v) => percentOf(v) === null));
 const counterHtml = renderToStaticMarkup(createElement(StatCounters, { items: readCounters(savedCounters) }));
 t("counters: the page arrives with the final figure in it", (counterHtml.match(/1,250\+/g) ?? []).length === 2 && !counterHtml.includes("Preview only"), counterHtml);
 t("counters: CMS offers every icon and the verified switch", SECTION_BY_TYPE.stats.fields.some((f) => f.type === "items" && f.fields.some((x) => x.key === "verified") && f.fields.some((x) => x.type === "select" && x.options.length === COUNTER_ICONS.length)));
