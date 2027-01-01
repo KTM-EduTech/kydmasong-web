@@ -100,6 +100,8 @@ import {
   faFilePdf,
   faClock,
   faListCheck,
+  faUsers,
+  faAward,
 } from "@fortawesome/free-solid-svg-icons";
 import { faCopy, faFileLines } from "@fortawesome/free-regular-svg-icons";
 import {
@@ -221,6 +223,10 @@ export const Gears = make(faGears, "Gears");
 export const FilePdf = make(faFilePdf, "FilePdf");
 export const Clock = make(faClock, "Clock");
 export const ListChecks = make(faListCheck, "ListChecks");
+
+/* Impact counters */
+export const Users = make(faUsers, "Users");
+export const Award = make(faAward, "Award");
 
 /* Contact & location */
 export const Mail = make(faEnvelope, "Mail");

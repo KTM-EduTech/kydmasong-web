@@ -6,6 +6,8 @@
 import { googleMapsEmbedUrl } from "./maps";
 import { layoutSectionFields } from "./blocks";
 import { CODE_LANGUAGE_OPTIONS } from "./code-languages";
+import { COUNTER_ICONS } from "./counters";
+import { TESTIMONIAL_SOURCES } from "./testimonials";
 
 
 /** Show a field only when another (select) field has one of these values. */
@@ -381,7 +383,7 @@ export const SECTION_DEFS: SectionDef[] = [
     type: "stats",
     category: "text",
     name: "Impact counters",
-    description: "Numbers in a navy band. Keep hidden until figures are verified.",
+    description: "Numbers in a navy band that count up when visitors reach them. Only figures marked as verified are public; Preview shows the rest.",
     fields: [
       { key: "heading", label: "Heading", type: "text", max: 120 },
       {
@@ -390,8 +392,10 @@ export const SECTION_DEFS: SectionDef[] = [
         type: "items",
         itemLabel: "Counter",
         fields: [
-          { key: "value", label: "Value (e.g. 20+)", type: "text", max: 12 },
+          { key: "value", label: "Value (e.g. 20+)", type: "text", max: 12, help: "One number counts up, with any text around it: 1,250+, 98%, 4.5. Values such as 24/7 are shown without counting." },
           { key: "label", label: "Label", type: "text", max: 60 },
+          { key: "icon", label: "Icon", type: "select", options: COUNTER_ICONS.map((o) => ({ ...o })) },
+          { key: "verified", label: "Figure verified", type: "boolean", help: "Visitors only see this counter when this is on. Turn it on once you have checked the figure against your own records." },
         ],
       },
     ],
@@ -401,7 +405,7 @@ export const SECTION_DEFS: SectionDef[] = [
     type: "testimonials",
     category: "text",
     name: "Testimonials",
-    description: "Quotes from people. Publish only genuine quotes with permission.",
+    description: "Quotes from people, in cards visitors can swipe through. Only genuine quotes with permission are public; Preview shows the rest.",
     fields: [
       { key: "heading", label: "Heading", type: "text", max: 120 },
       {
@@ -413,7 +417,14 @@ export const SECTION_DEFS: SectionDef[] = [
           { key: "quote", label: "Quote", type: "textarea", max: 600 },
           { key: "name", label: "Name", type: "text", max: 80 },
           { key: "role", label: "Role", type: "text", max: 120 },
-          { key: "permission", label: "Permission to publish obtained", type: "boolean" },
+          { key: "affiliation", label: "School or organisation (optional)", type: "text", max: 120 },
+          { key: "photo_id", label: "Photograph (optional)", type: "media", help: "Only with the person's permission. Without one, the card shows their initials." },
+          { key: "source", label: "Source", type: "select", options: TESTIMONIAL_SOURCES.map(({ value, label }) => ({ value, label })) },
+          { key: "source_name", label: "Source name", type: "text", max: 60, showIf: { key: "source", equals: ["other"] } },
+          { key: "source_url", label: "Link to the original (optional)", type: "url", help: "A full https:// address, e.g. the review on Google or LinkedIn.", showIf: { key: "source", equals: ["google", "linkedin", "facebook", "other"] } },
+          { key: "date", label: "Date (optional)", type: "text", max: 30, help: "As you want it shown, e.g. March 2026." },
+          { key: "permission", label: "Permission to publish obtained", type: "boolean", help: "Visitors only see this quote when this is on. For a pupil, you also need a parent's or guardian's permission." },
+          { key: "hidden", label: "Hide for now", type: "boolean", help: "Keeps an approved testimonial off the site without deleting it." },
         ],
       },
     ],

@@ -828,3 +828,22 @@ a.mega-heading:focus-visible { color: var(--mega-text-hover); }
   .nav-link,
   .nav-panel-link { transition: none; }
 }
+
+/* ===================================================================== Card carousel (Carousel.tsx)
+   The padding and equal negative margin leave room for the cards' hover lift, shadow and focus ring. */
+.kyd-carousel {
+  position: relative;
+  display: flex;
+  gap: 1.5rem;
+  margin: -1rem -0.5rem;
+  padding: 1rem 0.5rem;
+  overflow-x: auto;
+  overscroll-behavior-x: contain;
+  scroll-snap-type: x mandatory;
+  scroll-padding-inline: 0.5rem;
+  scrollbar-width: none;
+}
+.kyd-carousel::-webkit-scrollbar { display: none; }
+.kyd-carousel > li { flex: 0 0 100%; min-width: 0; scroll-snap-align: start; }
+@media (min-width: 768px) { .kyd-carousel[data-count="2"] > li { flex-basis: calc((100% - 1.5rem) / 2); } }
+@media print { .kyd-carousel { flex-wrap: wrap; overflow: visible; } }
