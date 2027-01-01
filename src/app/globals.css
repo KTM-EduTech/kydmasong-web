@@ -95,6 +95,14 @@ html {
   scroll-padding-top: 6rem;
 }
 
+/* While the cookie bar is open, keep the end of the page and focused elements clear of it. */
+html:has(.consent-bar) { scroll-padding-bottom: 12rem; }
+body:has(.consent-bar) { padding-bottom: 11rem; }
+@media (min-width: 48rem) {
+  html:has(.consent-bar) { scroll-padding-bottom: 7rem; }
+  body:has(.consent-bar) { padding-bottom: 5.5rem; }
+}
+
 body {
   background: var(--bg);
   color: var(--ink);

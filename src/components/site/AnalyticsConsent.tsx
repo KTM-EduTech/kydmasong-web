@@ -16,7 +16,7 @@ function isActive(gaId: string | null): boolean {
 
 // Accept and Reject share one style on purpose, so neither is easier to choose.
 const choiceButton =
-  "min-h-11 flex-1 rounded-full bg-gold px-5 py-2.5 text-[15px] font-semibold text-navy transition hover:-translate-y-0.5 motion-reduce:transition-none motion-reduce:hover:translate-y-0";
+  "min-h-11 flex-1 rounded-full bg-gold px-6 py-2 text-[15px] md:w-28 md:flex-none font-semibold text-navy transition hover:-translate-y-0.5 motion-reduce:transition-none motion-reduce:hover:translate-y-0";
 
 /** Cookie banner. Starts GA4 only after "Accept". gaId is null on Deploy Previews: the banner shows, GA never loads. */
 export function AnalyticsConsent({ gaId }: { gaId: string | null }) {
@@ -52,38 +52,34 @@ export function AnalyticsConsent({ gaId }: { gaId: string | null }) {
   return (
     <section
       aria-labelledby="cookie-banner-title"
-      className="fixed inset-x-3 bottom-3 z-[55] max-h-[80vh] overflow-y-auto rounded-3xl border border-line bg-surface p-5 text-ink shadow-2xl sm:inset-x-auto sm:bottom-5 sm:left-5 sm:max-w-md sm:p-6 print:hidden"
+      className="consent-bar fixed inset-x-0 bottom-0 z-[55] border-t border-line bg-surface text-ink shadow-[0_-8px_24px_-12px_rgb(0_0_0/0.25)] print:hidden"
     >
-      <div className="flex items-start justify-between gap-3">
-        <h2 id="cookie-banner-title" ref={heading} tabIndex={-1} className="text-lg font-semibold outline-none">
-          Analytics cookies
-        </h2>
-        {settingsOpen && choice !== null && (
-          <button type="button" onClick={close} aria-label="Close cookie settings" className="-mr-2 -mt-2 grid h-11 w-11 shrink-0 place-items-center rounded-full hover:bg-bg-alt">
-            <X size={18} aria-hidden />
+      <div className="container-site flex flex-col gap-3 py-3 md:flex-row md:items-center md:justify-between md:gap-8">
+        <div className="text-sm leading-snug">
+          <h2 id="cookie-banner-title" ref={heading} tabIndex={-1} className="inline font-semibold outline-none">
+            Analytics cookies{choice !== null && ` (currently ${choice === "granted" ? "accepted" : "rejected"})`}
+          </h2>
+          <p className="text-muted">
+            May we use Google Analytics to see which pages are useful? It stays off unless you accept. Change this at any time under “Cookie settings” at the bottom of the page.{" "}
+            <Link href="/cookie-policy" className="font-semibold text-ink underline underline-offset-2">
+              Cookie Policy
+            </Link>
+          </p>
+        </div>
+        <div className="flex shrink-0 items-center gap-3">
+          <button type="button" onClick={() => choose("denied")} className={choiceButton}>
+            Reject
           </button>
-        )}
+          <button type="button" onClick={() => choose("granted")} className={choiceButton}>
+            Accept
+          </button>
+          {settingsOpen && choice !== null && (
+            <button type="button" onClick={close} aria-label="Close cookie settings" className="grid h-11 w-11 shrink-0 place-items-center rounded-full hover:bg-bg-alt">
+              <X size={18} aria-hidden />
+            </button>
+          )}
+        </div>
       </div>
-      <p className="mt-2 text-[15px] leading-relaxed text-muted">
-        May we use Google Analytics cookies to see which pages and tools are useful? They stay off unless you accept, and the website works the same either way.
-      </p>
-      {choice !== null && (
-        <p className="mt-2 text-[15px] font-medium">Your current choice: {choice === "granted" ? "accepted" : "rejected"}.</p>
-      )}
-      <div className="mt-4 flex gap-3">
-        <button type="button" onClick={() => choose("denied")} className={choiceButton}>
-          Reject
-        </button>
-        <button type="button" onClick={() => choose("granted")} className={choiceButton}>
-          Accept
-        </button>
-      </div>
-      <p className="mt-3 text-sm text-muted">
-        You can change this at any time under “Cookie settings” at the bottom of the page.{" "}
-        <Link href="/cookie-policy" className="font-semibold text-ink underline underline-offset-2">
-          Cookie Policy
-        </Link>
-      </p>
     </section>
   );
 }
