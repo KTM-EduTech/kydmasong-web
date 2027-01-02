@@ -17,7 +17,7 @@ The built files are committed. Netlify never runs the guide build; it only serve
 docs/user-guide/
   guide.json               parts, chapter order, title, version
   content/<chapter>.md     one file per chapter (the file name is the chapter id and URL)
-  images/raw/<name>.jpg    original admin screenshots (1366 px wide, from the live admin)
+  images/raw/<name>.jpg    original screenshots (1366 px wide): the live admin, or a local copy with sample data
   images/annotations.json  per screenshot: crop, privacy masks and numbered markers
   images/*.svg             diagrams (copied as they are)
   assets/print.css         PDF and cover styles     assets/epub.css   EPUB styles

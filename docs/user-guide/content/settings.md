@@ -58,22 +58,86 @@ system and affect every page.
 | Footer description, Footer tagline, Copyright text | Footer text |
 | Social media links | Choose a **Platform** and enter the **URL** for each |
 
-## Navbar style
+## Navbar style {#navbar-style}
 
-Changes how the site header and its dropdown / mega menus look. Every option starts on **Default**, which
-keeps the KTM EduTech design-system look. **Reset all to defaults** puts every option back.
+Changes how the site header and its dropdown and mega menus look. Everything starts on **Default**, which keeps the KTM
+EduTech design. Menu *links* are not edited here: use [Navigation](#menus).
 
-| Setting | Notes |
-|---|---|
-| Position | **Sticky** (stays at the top while scrolling, the original behaviour), **Fixed** (always on top) or **Static** (scrolls away) |
-| Transparent at the top of the page | On: see-through until the visitor scrolls, then the glass background appears. Off: background always shown |
-| Bar height, Font size, Font weight, Link padding, Space between links | Size and spacing of the menu bar |
-| Background opacity, Glass blur | Below 100% opacity the blur shows through (glass effect). Blur 0 turns it off |
-| Colours (Light mode / Dark mode tabs) | Bar background, link colours, hover highlight, accent, borders and the panel colours. Leave a colour empty to use the default; use the format `#RRGGBB` |
+![The Navbar style card](images/navbar-style.jpg)
+
+::: legend
+1. **Reset all to defaults** – puts every navbar option back. Select **Save** afterwards to apply it.
+2. **Position** – how the bar behaves when the page scrolls.
+3. **Transparent at the top of the page** – see-through until the visitor scrolls.
+4. **Light mode / Dark mode** – each mode has its own set of colours. Check both.
+5. **Colour swatch and value** – pick a colour, or type it as `#RRGGBB`. An empty box uses the default.
+:::
+
+### Position and size
+
+| Setting | Default | Notes |
+|-----|---|-----------|
+| Position | Sticky | **Sticky** stays at the top while scrolling. **Fixed** is always on top, with the page scrolling underneath. **Static** scrolls away with the page |
+| Transparent at the top of the page | On | On: see-through until the visitor scrolls, then the glass background appears. Off: the background is always shown |
+| Bar height | 80 px | 56 to 104 px |
+| Background opacity | 85% | Below 100%, the blurred page shows through |
+| Glass blur | 24 px | 0 turns the blur off |
+| Font size | 15 px | Also sets the size of the links in the desktop panels |
+| Font weight | Medium 500 | Regular 400 to Bold 700 |
+| Link padding (left/right) | 16 px | Space inside each link |
+| Space between links | 4 px | Space between one link and the next |
+
+### Colours and their defaults {#navbar-colours}
+
+An empty box shows its default in grey, and the swatch beside it shows that same colour.
+
+| Colour | Light mode | Dark mode |
+|---|---|---|
+| Bar background | `#F7F7FB` | `#14152F` |
+| Link text | navy 72% (swatch `#616181`) | white 74% (swatch `#BBBBC5`) |
+| Link text on hover | `#232450` | `#F5F5FA` |
+| Current page link | `#232450` | `#F5F5FA` |
+| Hover highlight | `#EEEEF6` | `#1B1C3D` |
+| Accent (underline, column rule) | `#FEDC69` | `#FEDC69` |
+| Borders | navy 12% (swatch `#E5E5EA`) | white 14% (swatch `#34344B`) |
+| Panel background | `#FFFFFF` | `#232450` |
+| Panel links | navy 72% (swatch `#616181`) | white 74% (swatch `#BBBBC5`) |
+| Panel links on hover / current | `#232450` | `#F5F5FA` |
+| Mega menu column headings | `#232450` | `#F5F5FA` |
 
 ::: note
-Menu *links* are not edited here: use **Navigation**. If you give the bar a dark background, also check the
-**Panel** colours so dropdown text stays readable.
+Defaults such as *navy 72%* are partly see-through. A swatch cannot show that, so it shows the colour as it looks on the
+usual background. Picking a colour replaces the default with a solid one. To go back, select the round arrow
+(**Use default**) beside the box.
+:::
+
+### What each colour affects
+
+- **Link text** is also used for hover, the current page and the icons, unless those have a colour of their own.
+- **The theme toggle follows the bar.** The sun/moon button and the mobile menu and close icons use
+  **Current page link** if you set it, and otherwise **Link text**. You do not need to colour them separately.
+- **Accent** colours the short underline below the section the visitor is in, the line under column headings, and the
+  bar beside the current page in the mobile menu. It is gold by default.
+- **Bar colours also apply to the mobile menu.** **Panel** colours apply only to the dropdown and mega menu panels on
+  larger screens.
+
+### Example: a navy bar in light mode
+
+::: steps
+1. Select the **Light mode** tab.
+2. Set **Bar background** to `#232450` and **Link text** to `#FFFFFF`. The theme toggle turns white as well.
+3. Set **Hover highlight** to a dark shade such as `#34366B`. The default is almost white, so white text on it cannot be
+   read.
+4. Turn off **Transparent at the top of the page**. Otherwise the white links sit on the light page until the visitor
+   scrolls.
+5. Check that no *Low contrast* warning is shown, then select **Save**.
+6. Look at the site in light mode, in dark mode and on a phone.
+:::
+
+::: important
+A *Low contrast* warning lists text that may be hard to read, for example *Light mode: Link text on
+hover (on the hover highlight) (1.2:1, aim for at least 4.5:1)*. It does not stop you saving. It cannot judge a transparent or see-through bar over your page, so
+always look at the site too.
 :::
 
 ## Search engines (defaults)
